@@ -78,7 +78,7 @@ def _build_filter_complex(config: ProjectConfig) -> str:
 
 
 def _escape_path(path: Path) -> str:
-    return str(path.as_posix()).replace("\\", "\\\\").replace(":", "\\:")
+    return str(path.as_posix()).replace(\"\\\\\", \"\\\\\\\\\").replace(\":\", \"\\\\:\")
 
 
 def _build_spectrum_filter(spectrum: SpectrumConfig) -> str:
