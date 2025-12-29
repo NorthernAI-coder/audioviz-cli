@@ -17,6 +17,18 @@ class SpectrumConfig:
     size: str = "1280x200"
     color: str = "intensity"
     slide: str = "scroll"
+    waves_mode: str = "line"
+    waves_rate: int = 30
+    waves_samples: int | None = None
+    waves_color: str | None = None
+    waves_transparent: bool = True
+    waves_width: int | None = None
+    waves_height: int | None = None
+    waves_thickness: int = 1
+    waves_centered: bool = False
+    waves_draw: str | None = None
+    waves_scale: str | None = None
+    waves_legacy: bool = False
     position: str = "0:520"
 
 
@@ -86,12 +98,36 @@ def load_config(config_path: Path) -> ProjectConfig:
         )
 
     spectrum_data = data.get("spectrum", {})
+    waves_samples = spectrum_data.get("waves_samples")
+    if waves_samples is not None:
+        waves_samples = int(waves_samples)
+    waves_width = spectrum_data.get("waves_width")
+    if waves_width is not None:
+        waves_width = int(waves_width)
+    waves_height = spectrum_data.get("waves_height")
+    if waves_height is not None:
+        waves_height = int(waves_height)
+    waves_thickness = int(spectrum_data.get("waves_thickness", 1))
+    if waves_thickness < 1:
+        waves_thickness = 1
     spectrum = SpectrumConfig(
         enabled=bool(spectrum_data.get("enabled", True)),
         mode=spectrum_data.get("mode", "spectrum"),
         size=spectrum_data.get("size", "1280x200"),
         color=spectrum_data.get("color", "intensity"),
         slide=spectrum_data.get("slide", "scroll"),
+        waves_mode=spectrum_data.get("waves_mode", "line"),
+        waves_rate=int(spectrum_data.get("waves_rate", 30)),
+        waves_samples=waves_samples,
+        waves_color=spectrum_data.get("waves_color"),
+        waves_transparent=bool(spectrum_data.get("waves_transparent", True)),
+        waves_width=waves_width,
+        waves_height=waves_height,
+        waves_thickness=waves_thickness,
+        waves_centered=bool(spectrum_data.get("waves_centered", False)),
+        waves_draw=spectrum_data.get("waves_draw"),
+        waves_scale=spectrum_data.get("waves_scale"),
+        waves_legacy=bool(spectrum_data.get("waves_legacy", False)),
         position=spectrum_data.get("position", "0:520"),
     )
 

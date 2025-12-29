@@ -57,7 +57,10 @@ def _build_filter_complex(config: ProjectConfig) -> str:
 
     if spectrum.enabled:
         filters.append(_build_spectrum_filter(spectrum))
-        filters.append(f"[bg][spec]overlay={spectrum.position}[base]")
+        overlay_position = spectrum.position
+        if spectrum.mode == "waves" and spectrum.waves_centered:
+            overlay_position = "(W-w)/2:(H-h)/2"
+        filters.append(f"[bg][spec]overlay={overlay_position}[base]")
     else:
         filters.append("[bg]null[base]")
 
@@ -81,19 +84,53 @@ def _escape_path(path: Path) -> str:
     return str(path.as_posix()).replace("\\", "\\\\").replace(":", "\\:")
 
 
+def _resolve_wave_size(spectrum: SpectrumConfig) -> str:
+    if spectrum.waves_width is not None and spectrum.waves_height is not None:
+        return f"{spectrum.waves_width}x{spectrum.waves_height}"
+    return spectrum.size
+
+
 def _build_spectrum_filter(spectrum: SpectrumConfig) -> str:
+    spectrum_transparency = "format=rgba,colorkey=0x000000:0.01:0.0"
+    waves_size = _resolve_wave_size(spectrum)
     if spectrum.mode == "waves":
-        return (
-            "[1:a]showwaves="
-            f"s={spectrum.size}:mode=line:rate=30"
-            "[spec]"
-        )
+        if spectrum.waves_legacy:
+            base = (
+                "[1:a]showwaves="
+                f"s={waves_size}:mode=line:rate={spectrum.waves_rate}"
+            )
+            return _finalize_waves(base, spectrum)
+        parts = [
+            f"s={waves_size}",
+            f"mode={spectrum.waves_mode}",
+            f"rate={spectrum.waves_rate}",
+        ]
+        if spectrum.waves_samples is not None:
+            parts.append(f"n={spectrum.waves_samples}")
+        if spectrum.waves_color:
+            parts.append(f"colors={spectrum.waves_color}")
+        draw = spectrum.waves_draw or "full"
+        scale = spectrum.waves_scale or "sqrt"
+        parts.append(f"draw={draw}")
+        parts.append(f"scale={scale}")
+        base = "[1:a]showwaves=" + ":".join(parts)
+        return _finalize_waves(base, spectrum)
 
     return (
         "[1:a]showspectrum="
         f"s={spectrum.size}:mode=combined:color={spectrum.color}:slide={spectrum.slide}"
-        "[spec]"
+        f",{spectrum_transparency}[spec]"
     )
+
+
+def _finalize_waves(base: str, spectrum: SpectrumConfig) -> str:
+    post_filters: list[str] = ["format=rgba", "colorchannelmixer=aa=1"]
+    if spectrum.waves_thickness > 1:
+        radius = spectrum.waves_thickness - 1
+        post_filters.append(f"boxblur={radius}:1:{radius}:1:{radius}:1")
+    if spectrum.waves_transparent:
+        post_filters.append("colorkey=0x000000:0.00001:0.0")
+    return f"{base},{','.join(post_filters)}[spec]"
 
 
 def _build_drawtext_filter(input_label: str, overlay: OverlayTextConfig) -> str:

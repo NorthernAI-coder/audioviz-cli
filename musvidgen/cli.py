@@ -17,6 +17,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Optional path to musvidgen config (default: ~/.musvidgen/config.json)",
     )
+    parser.add_argument(
+        "--print-command",
+        action="store_true",
+        help="Print the FFmpeg command before running it",
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     render = subparsers.add_parser("render", help="Render a single configuration")
@@ -35,9 +40,9 @@ def main() -> None:
 
     try:
         if args.command == "render":
-            render_config(args.config, app_config)
+            render_config(args.config, app_config, print_command=args.print_command)
         elif args.command == "batch":
-            batch_render(args.directory, app_config)
+            batch_render(args.directory, app_config, print_command=args.print_command)
     except (ConfigError, RunnerError, TimelineError) as exc:
         parser.error(str(exc))
 

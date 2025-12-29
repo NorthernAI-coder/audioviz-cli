@@ -40,6 +40,66 @@ Key fields:
 - `spectrum`: waveform/spectrum settings
 - `output`: output file and codec settings
 
+### Waveform/spectrum settings
+
+The `spectrum` block controls the audio visualization that is layered on top of the
+background. The spectrum background is keyed out (black becomes transparent), so only
+the waveform/spectrum itself is visible.
+
+Available fields (all optional):
+
+- `enabled` (bool): enable/disable the visualization (default: `true`)
+- `mode` (string): `spectrum` (frequency bars) or `waves` (waveform line)
+- `size` (string): output size of the visualization, e.g. `1280x200`
+- `color` (string): FFmpeg `showspectrum` color mode, e.g. `intensity` (only used for `spectrum`)
+- `slide` (string): FFmpeg `showspectrum` slide mode, e.g. `scroll` (only used for `spectrum`)
+- `waves_mode` (string): FFmpeg `showwaves` draw mode, e.g. `line` (only used for `waves`)
+- `waves_rate` (int): output fps for `showwaves` (lower values look calmer)
+- `waves_samples` (int, optional): samples per frame for `showwaves` (higher values look smoother)
+- `waves_color` (string, optional): waveform color for `showwaves`, e.g. `white`
+- `waves_transparent` (bool): if `true`, key out black so only the wave is visible
+- `waves_width` (int, optional): override waveform width (uses `size` if unset)
+- `waves_height` (int, optional): override waveform height (uses `size` if unset)
+- `waves_thickness` (int): line thickness multiplier (values > 1 use a blur pass)
+- `waves_centered` (bool): center the waveform on the background, ignoring `position`
+- `waves_draw` (string, optional): `scale` or `full` draw mode for `showwaves` (default: `full`)
+- `waves_scale` (string, optional): amplitude scale for `showwaves` (`lin`, `log`, `sqrt`, `cbrt`, default: `sqrt`)
+- `waves_legacy` (bool): use the original `showwaves` settings for compatibility (still uses `waves_rate`)
+- `position` (string): overlay position in FFmpeg `x:y` syntax, e.g. `0:520`
+
+Example:
+
+```json
+{
+  "spectrum": {
+    "enabled": true,
+    "mode": "spectrum",
+    "size": "1280x200",
+    "color": "intensity",
+    "slide": "scroll",
+    "position": "0:520"
+  }
+}
+```
+
+Waveform example:
+
+```json
+{
+  "spectrum": {
+    "enabled": true,
+    "mode": "waves",
+    "waves_legacy": false,
+    "waves_mode": "p2p",
+    "waves_rate": 10,
+    "waves_samples": 2048,
+    "waves_color": "yellow",
+    "waves_transparent": true,
+    "position": "0:520"
+  }
+}
+```
+
 ## Batch mode
 
 ```bash
