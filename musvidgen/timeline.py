@@ -14,9 +14,9 @@ class Timeline:
     duration: float
 
 
-def probe_duration(audio_path: Path) -> float:
+def probe_duration(audio_path: Path, ffprobe_binary: str = "ffprobe") -> float:
     command = [
-        "ffprobe",
+        ffprobe_binary,
         "-v",
         "error",
         "-show_entries",
@@ -43,6 +43,6 @@ def probe_duration(audio_path: Path) -> float:
         raise TimelineError("Could not parse duration from ffprobe output") from exc
 
 
-def build_timeline(audio_path: Path) -> Timeline:
-    duration = probe_duration(audio_path)
+def build_timeline(audio_path: Path, ffprobe_binary: str = "ffprobe") -> Timeline:
+    duration = probe_duration(audio_path, ffprobe_binary)
     return Timeline(duration=duration)

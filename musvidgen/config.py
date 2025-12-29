@@ -64,7 +64,7 @@ def _require_field(data: dict[str, Any], field: str) -> Any:
 
 
 def load_config(config_path: Path) -> ProjectConfig:
-    config_path = Path(config_path)
+    config_path = _resolve_config_path(config_path)
     config_dir = config_path.parent
 
     with config_path.open("r", encoding="utf-8") as handle:
@@ -124,6 +124,20 @@ def load_config(config_path: Path) -> ProjectConfig:
         spectrum=spectrum,
         output=output,
     )
+
+
+def _resolve_config_path(raw_path: Path | str) -> Path:
+    """Resolve the config path, falling back to bundled configs if needed."""
+    path = Path(raw_path)
+    if path.exists():
+        return path
+
+    if not path.is_absolute():
+        bundled = Path(__file__).parent / path
+        if bundled.exists():
+            return bundled
+
+    raise ConfigError(f"Config file not found: {path}")
 
 
 def _validate_paths(background: Path, audio: Path, lyrics: Path | None) -> None:

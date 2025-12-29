@@ -14,6 +14,19 @@ JSON configuration file that references your background image, audio, and option
 python -m musvidgen render examples/config.json
 ```
 
+## Global configuration
+
+You can optionally set ffmpeg/ffprobe paths in a global config at `~/.musvidgen/config.json`:
+
+```json
+{
+  "ffmpeg": "/usr/local/bin/ffmpeg",
+  "ffprobe": "/usr/local/bin/ffprobe"
+}
+```
+
+Use `--app-config /path/to/config.json` to point to a different file. Relative paths in this file are resolved relative to the config file itself. If you pass a relative path to `--app-config`, it is looked up in the current directory first and then inside the `musvidgen/` package (so `--app-config config.json` finds `musvidgen/config.json`). Leave keys out to fall back to executables on `PATH`.
+
 ## Configuration
 
 See `examples/config.json` for a full example.

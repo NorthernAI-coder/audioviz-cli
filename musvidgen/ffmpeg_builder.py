@@ -11,7 +11,7 @@ class FFmpegCommand:
     args: list[str]
 
 
-def build_command(config: ProjectConfig) -> FFmpegCommand:
+def build_command(config: ProjectConfig, ffmpeg_binary: str = "ffmpeg") -> FFmpegCommand:
     output = config.output
     if output is None:
         raise ValueError("Output settings are required")
@@ -19,7 +19,7 @@ def build_command(config: ProjectConfig) -> FFmpegCommand:
     filter_complex = _build_filter_complex(config)
 
     args = [
-        "ffmpeg",
+        ffmpeg_binary,
         "-y",
         "-loop",
         "1",
@@ -78,7 +78,7 @@ def _build_filter_complex(config: ProjectConfig) -> str:
 
 
 def _escape_path(path: Path) -> str:
-    return str(path.as_posix()).replace(\"\\\\\", \"\\\\\\\\\").replace(\":\", \"\\\\:\")
+    return str(path.as_posix()).replace("\\", "\\\\").replace(":", "\\:")
 
 
 def _build_spectrum_filter(spectrum: SpectrumConfig) -> str:
