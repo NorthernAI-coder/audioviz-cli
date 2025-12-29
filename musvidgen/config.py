@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+class ConfigError(ValueError):
+    """Raised when configuration validation fails."""
+
+
+@dataclass
+class SpectrumConfig:
+    enabled: bool = True
+    mode: str = "spectrum"
+    size: str = "1280x200"
+    color: str = "intensity"
+    slide: str = "scroll"
+    position: str = "0:520"
+
+
+@dataclass
+class OverlayTextConfig:
+    text: str
+    font: str | None = None
+    fontsize: int = 48
+    color: str = "white"
+    position: str = "(w-text_w)/2:(h-text_h)-40"
+
+
+@dataclass
+class OutputConfig:
+    path: Path
+    codec: str = "libx264"
+    fps: int = 30
+    bitrate: str = "4000k"
+    audio_codec: str = "aac"
+
+
+@dataclass
+class ProjectConfig:
+    background_image: Path
+    audio: Path
+    lyrics: Path | None = None
+    overlay_text: OverlayTextConfig | None = None
+    spectrum: SpectrumConfig = field(default_factory=SpectrumConfig)
+    output: OutputConfig | None = None
+
+
+def _resolve_path(config_dir: Path, value: str | None) -> Path | None:
+    if value is None:
+        return None
+    path = Path(value)
+    if not path.is_absolute():
+        path = config_dir / path
+    return path
+
+
+def _require_field(data: dict[str, Any], field: str) -> Any:
+    if field not in data:
+        raise ConfigError(f"Missing required field: {field}")
+    return data[field]
+
+
+def load_config(config_path: Path) -> ProjectConfig:
+    config_path = Path(config_path)
+    config_dir = config_path.parent
+
+    with config_path.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+
+    background_image = _resolve_path(config_dir, _require_field(data, "background_image"))
+    audio = _resolve_path(config_dir, _require_field(data, "audio"))
+    lyrics = _resolve_path(config_dir, data.get("lyrics"))
+
+    overlay = None
+    overlay_data = data.get("overlay_text")
+    if overlay_data:
+        overlay = OverlayTextConfig(
+            text=_require_field(overlay_data, "text"),
+            font=overlay_data.get("font"),
+            fontsize=int(overlay_data.get("fontsize", 48)),
+            color=overlay_data.get("color", "white"),
+            position=overlay_data.get("position", "(w-text_w)/2:(h-text_h)-40"),
+        )
+
+    spectrum_data = data.get("spectrum", {})
+    spectrum = SpectrumConfig(
+        enabled=bool(spectrum_data.get("enabled", True)),
+        mode=spectrum_data.get("mode", "spectrum"),
+        size=spectrum_data.get("size", "1280x200"),
+        color=spectrum_data.get("color", "intensity"),
+        slide=spectrum_data.get("slide", "scroll"),
+        position=spectrum_data.get("position", "0:520"),
+    )
+
+    output_data = data.get("output")
+    output = None
+    if output_data:
+        output_path = _resolve_path(config_dir, _require_field(output_data, "path"))
+        output = OutputConfig(
+            path=output_path,
+            codec=output_data.get("codec", "libx264"),
+            fps=int(output_data.get("fps", 30)),
+            bitrate=output_data.get("bitrate", "4000k"),
+            audio_codec=output_data.get("audio_codec", "aac"),
+        )
+
+    if background_image is None or audio is None:
+        raise ConfigError("background_image and audio must be set")
+
+    if output is None:
+        default_path = config_dir / f"{config_path.stem}.mp4"
+        output = OutputConfig(path=default_path)
+
+    _validate_paths(background_image, audio, lyrics)
+
+    return ProjectConfig(
+        background_image=background_image,
+        audio=audio,
+        lyrics=lyrics,
+        overlay_text=overlay,
+        spectrum=spectrum,
+        output=output,
+    )
+
+
+def _validate_paths(background: Path, audio: Path, lyrics: Path | None) -> None:
+    for label, path in ("background_image", background), ("audio", audio):
+        if not path.exists():
+            raise ConfigError(f"{label} does not exist: {path}")
+    if lyrics and not lyrics.exists():
+        raise ConfigError(f"lyrics does not exist: {lyrics}")
