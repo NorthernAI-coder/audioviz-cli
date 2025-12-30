@@ -39,7 +39,7 @@ class OverlayTextEffects:
     shadow_y: int | None = None
     border_color: str | None = None
     border_width: int | None = None
-    box: bool = False
+    box: bool | None = None
     box_color: str | None = None
     box_border: int | None = None
 
@@ -126,6 +126,12 @@ def _parse_optional_int(value: Any) -> int | None:
     return int(value)
 
 
+def _parse_optional_bool(data: dict[str, Any], key: str) -> bool | None:
+    if key not in data:
+        return None
+    return bool(data.get(key))
+
+
 def load_config(config_path: Path) -> ProjectConfig:
     config_path = _resolve_config_path(config_path)
     config_dir = config_path.parent
@@ -155,7 +161,7 @@ def load_config(config_path: Path) -> ProjectConfig:
                     shadow_y=_parse_optional_int(effects_data.get("shadow_y")),
                     border_color=effects_data.get("border_color"),
                     border_width=_parse_optional_int(effects_data.get("border_width")),
-                    box=bool(effects_data.get("box", False)),
+                    box=_parse_optional_bool(effects_data, "box"),
                     box_color=effects_data.get("box_color"),
                     box_border=_parse_optional_int(effects_data.get("box_border")),
                 )

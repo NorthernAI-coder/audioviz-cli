@@ -164,11 +164,14 @@ def _build_drawtext_filter(input_label: str, overlay: OverlayTextConfig) -> str:
                 options.append(f"bordercolor={effects.border_color}")
         if effects.border_color and effects.border_width is None:
             options.append(f"bordercolor={effects.border_color}")
-        box_enabled = (
-            effects.box
-            or effects.box_color is not None
-            or effects.box_border is not None
-        )
+        if effects.box is True:
+            box_enabled = True
+        elif effects.box is False:
+            box_enabled = False
+        else:
+            box_enabled = (
+                effects.box_color is not None or effects.box_border is not None
+            )
         if box_enabled:
             options.append("box=1")
             if effects.box_color:
