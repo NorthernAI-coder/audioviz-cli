@@ -91,11 +91,13 @@ Waveform example:
     "mode": "waves",
     "waves_legacy": false,
     "waves_mode": "p2p",
-    "waves_rate": 10,
-    "waves_samples": 2048,
-    "waves_color": "yellow",
-    "waves_transparent": true,
-    "position": "0:520"
+    "waves_rate": 15,
+    "waves_samples": 4,
+    "waves_thickness": 1,
+    "waves_color": "#8A2A2A",
+    "waves_width": 700,
+    "waves_height": 100,
+    "waves_transparent": true
   }
 }
 ```

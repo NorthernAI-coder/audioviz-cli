@@ -58,8 +58,8 @@ def _build_filter_complex(config: ProjectConfig) -> str:
     if spectrum.enabled:
         filters.append(_build_spectrum_filter(spectrum))
         overlay_position = spectrum.position
-        if spectrum.mode == "waves" and spectrum.waves_centered:
-            overlay_position = "(W-w)/2:(H-h)/2"
+        if spectrum.mode == "waves":
+            overlay_position = "(W-w)/2:(H-h)"
         filters.append(f"[bg][spec]overlay={overlay_position}[base]")
     else:
         filters.append("[bg]null[base]")
