@@ -14,6 +14,36 @@ JSON configuration file that references your background image, audio, and option
 python -m musvidgen render examples/config.json
 ```
 
+## Lyrics generation
+
+Create a centered ASS subtitle file from a TXT file and audio:
+
+```bash
+python -m musvidgen lyrics /path/to/song.mp3 /path/to/lyrics.txt /path/to/lyrics.ass
+```
+
+You can use plain text with section headers (e.g. `[Chorus]`) or LRC-style timestamps
+to sync lyrics more precisely, for example:
+
+```text
+[00:12.40] First line
+[00:18.10] Second line
+```
+
+If you already have an aeneas `map.json`, you can use it directly:
+
+```bash
+python -m musvidgen lyrics --map /path/to/map.json /path/to/song.mp3 /path/to/lyrics.txt /path/to/lyrics.ass
+```
+
+Then reference it from your project config:
+
+```json
+{
+  "lyrics": "lyrics.ass"
+}
+```
+
 ## Global configuration
 
 You can optionally set ffmpeg/ffprobe paths in a global config at `~/.musvidgen/config.json`:
