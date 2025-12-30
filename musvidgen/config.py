@@ -35,7 +35,7 @@ class SpectrumConfig:
 @dataclass
 class OverlayTextConfig:
     text: str
-    font: str | None = None
+    font: Path | None = None
     fontsize: int = 48
     color: str = "white"
     position: str = "(w-text_w)/2:(h-text_h)-40"
@@ -120,14 +120,20 @@ def load_config(config_path: Path) -> ProjectConfig:
 
     overlay = None
     overlay_data = data.get("overlay_text")
-    if overlay_data:
-        overlay = OverlayTextConfig(
-            text=_require_field(overlay_data, "text"),
-            font=overlay_data.get("font"),
-            fontsize=int(overlay_data.get("fontsize", 48)),
-            color=overlay_data.get("color", "white"),
-            position=overlay_data.get("position", "(w-text_w)/2:(h-text_h)-40"),
-        )
+    if isinstance(overlay_data, dict):
+        text_value = overlay_data.get("text")
+        if isinstance(text_value, str) and text_value.strip():
+            font_value = overlay_data.get("font")
+            font_path = None
+            if isinstance(font_value, str) and font_value.strip():
+                font_path = _resolve_path(config_dir, font_value)
+            overlay = OverlayTextConfig(
+                text=text_value,
+                font=font_path,
+                fontsize=int(overlay_data.get("fontsize", 48)),
+                color=overlay_data.get("color", "white"),
+                position=overlay_data.get("position", "(w-text_w)/2:(h-text_h)-40"),
+            )
 
     spectrum_data = data.get("spectrum", {})
     waves_samples = spectrum_data.get("waves_samples")

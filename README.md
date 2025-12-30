@@ -70,6 +70,26 @@ Key fields:
 - `spectrum`: waveform/spectrum settings
 - `output`: output file and codec settings
 
+### Text overlay
+
+The overlay is only rendered when `overlay_text.text` is a non-empty string. You can
+set font size, color, position, and optionally provide a font file (relative paths
+are resolved from the JSON config file).
+
+Example:
+
+```json
+{
+  "overlay_text": {
+    "text": "My Song Title",
+    "font": "MyFont.ttf",
+    "fontsize": 48,
+    "color": "white",
+    "position": "(w-text_w)/2:(h-text_h)-40"
+  }
+}
+```
+
 ### Waveform/spectrum settings
 
 The `spectrum` block controls the audio visualization that is layered on top of the

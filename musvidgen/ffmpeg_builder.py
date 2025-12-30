@@ -148,5 +148,6 @@ def _build_drawtext_filter(input_label: str, overlay: OverlayTextConfig) -> str:
         f"y={y_pos}",
     ]
     if overlay.font:
-        options.append(f"fontfile='{overlay.font}'")
+        font_path = _escape_path(overlay.font)
+        options.append(f"fontfile='{font_path}'")
     return f"{input_label}drawtext={':'.join(options)}[text]"
