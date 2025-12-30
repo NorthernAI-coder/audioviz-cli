@@ -132,6 +132,39 @@ Waveform example:
 }
 ```
 
+### Mastering (optional WAV pre-processing)
+
+Enable mastering to pre-process a WAV file into a `*_mastered.mp3` before rendering.
+If the audio input is not WAV, mastering is skipped even if enabled.
+
+Example:
+
+```json
+{
+  "mastering": {
+    "enabled": true,
+    "highpass": 40,
+    "lowpass": 18000,
+    "compressor": {
+      "threshold": "-18dB",
+      "ratio": 3,
+      "attack": 20,
+      "release": 250
+    },
+    "limiter": {
+      "limit": 0.95
+    },
+    "loudnorm": {
+      "I": -14,
+      "TP": -1.0,
+      "LRA": 11
+    },
+    "codec": "libmp3lame",
+    "bitrate": "320k"
+  }
+}
+```
+
 ## Batch mode
 
 ```bash

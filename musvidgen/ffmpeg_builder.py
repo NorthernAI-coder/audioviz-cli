@@ -11,11 +11,16 @@ class FFmpegCommand:
     args: list[str]
 
 
-def build_command(config: ProjectConfig, ffmpeg_binary: str = "ffmpeg") -> FFmpegCommand:
+def build_command(
+    config: ProjectConfig,
+    ffmpeg_binary: str = "ffmpeg",
+    audio_path: Path | None = None,
+) -> FFmpegCommand:
     output = config.output
     if output is None:
         raise ValueError("Output settings are required")
 
+    resolved_audio = audio_path or config.audio
     filter_complex = _build_filter_complex(config)
 
     args = [
@@ -26,7 +31,7 @@ def build_command(config: ProjectConfig, ffmpeg_binary: str = "ffmpeg") -> FFmpe
         "-i",
         str(config.background_image),
         "-i",
-        str(config.audio),
+        str(resolved_audio),
         "-filter_complex",
         filter_complex,
         "-map",

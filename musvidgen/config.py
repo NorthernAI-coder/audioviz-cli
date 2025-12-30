@@ -51,6 +51,23 @@ class OutputConfig:
 
 
 @dataclass
+class MasteringConfig:
+    enabled: bool = True
+    highpass: float = 40.0
+    lowpass: float = 18000.0
+    compressor_threshold: str = "-18dB"
+    compressor_ratio: float = 3.0
+    compressor_attack: float = 20.0
+    compressor_release: float = 250.0
+    limiter_limit: float = 0.95
+    loudnorm_integrated: float = -14.0
+    loudnorm_true_peak: float = -1.0
+    loudnorm_lra: float = 11.0
+    codec: str = "libmp3lame"
+    bitrate: str = "320k"
+
+
+@dataclass
 class ProjectConfig:
     background_image: Path
     audio: Path
@@ -58,6 +75,7 @@ class ProjectConfig:
     overlay_text: OverlayTextConfig | None = None
     spectrum: SpectrumConfig = field(default_factory=SpectrumConfig)
     output: OutputConfig | None = None
+    mastering: MasteringConfig | None = None
 
 
 def _resolve_path(config_dir: Path, value: str | None) -> Path | None:
@@ -73,6 +91,12 @@ def _require_field(data: dict[str, Any], field: str) -> Any:
     if field not in data:
         raise ConfigError(f"Missing required field: {field}")
     return data[field]
+
+
+def _parse_float(value: Any, default: float) -> float:
+    if value is None:
+        return default
+    return float(value)
 
 
 def load_config(config_path: Path) -> ProjectConfig:
@@ -150,6 +174,28 @@ def load_config(config_path: Path) -> ProjectConfig:
         default_path = config_dir / f"{config_path.stem}.mp4"
         output = OutputConfig(path=default_path)
 
+    mastering_data = data.get("mastering")
+    mastering = None
+    if mastering_data is not None:
+        compressor_data = mastering_data.get("compressor", {})
+        limiter_data = mastering_data.get("limiter", {})
+        loudnorm_data = mastering_data.get("loudnorm", {})
+        mastering = MasteringConfig(
+            enabled=bool(mastering_data.get("enabled", True)),
+            highpass=_parse_float(mastering_data.get("highpass"), 40.0),
+            lowpass=_parse_float(mastering_data.get("lowpass"), 18000.0),
+            compressor_threshold=str(compressor_data.get("threshold", "-18dB")),
+            compressor_ratio=_parse_float(compressor_data.get("ratio"), 3.0),
+            compressor_attack=_parse_float(compressor_data.get("attack"), 20.0),
+            compressor_release=_parse_float(compressor_data.get("release"), 250.0),
+            limiter_limit=_parse_float(limiter_data.get("limit"), 0.95),
+            loudnorm_integrated=_parse_float(loudnorm_data.get("I"), -14.0),
+            loudnorm_true_peak=_parse_float(loudnorm_data.get("TP"), -1.0),
+            loudnorm_lra=_parse_float(loudnorm_data.get("LRA"), 11.0),
+            codec=mastering_data.get("codec", "libmp3lame"),
+            bitrate=mastering_data.get("bitrate", "320k"),
+        )
+
     _validate_paths(background_image, audio, lyrics)
 
     return ProjectConfig(
@@ -159,6 +205,7 @@ def load_config(config_path: Path) -> ProjectConfig:
         overlay_text=overlay,
         spectrum=spectrum,
         output=output,
+        mastering=mastering,
     )
 
 
