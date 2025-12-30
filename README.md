@@ -85,7 +85,17 @@ Example:
     "font": "MyFont.ttf",
     "fontsize": 48,
     "color": "white",
-    "position": "(w-text_w)/2:(h-text_h)-40"
+    "position": "(w-text_w)/2:(h-text_h)-40",
+    "effects": {
+      "shadow_color": "black",
+      "shadow_x": 2,
+      "shadow_y": 2,
+      "border_color": "black",
+      "border_width": 2,
+      "box": true,
+      "box_color": "black@0.4",
+      "box_border": 8
+    }
   }
 }
 ```

@@ -33,12 +33,25 @@ class SpectrumConfig:
 
 
 @dataclass
+class OverlayTextEffects:
+    shadow_color: str | None = None
+    shadow_x: int | None = None
+    shadow_y: int | None = None
+    border_color: str | None = None
+    border_width: int | None = None
+    box: bool = False
+    box_color: str | None = None
+    box_border: int | None = None
+
+
+@dataclass
 class OverlayTextConfig:
     text: str
     font: Path | None = None
     fontsize: int = 48
     color: str = "white"
     position: str = "(w-text_w)/2:(h-text_h)-40"
+    effects: OverlayTextEffects | None = None
 
 
 @dataclass
@@ -107,6 +120,12 @@ def _parse_int(value: Any, default: int) -> int:
     return int(value)
 
 
+def _parse_optional_int(value: Any) -> int | None:
+    if value is None:
+        return None
+    return int(value)
+
+
 def load_config(config_path: Path) -> ProjectConfig:
     config_path = _resolve_config_path(config_path)
     config_dir = config_path.parent
@@ -127,12 +146,26 @@ def load_config(config_path: Path) -> ProjectConfig:
             font_path = None
             if isinstance(font_value, str) and font_value.strip():
                 font_path = _resolve_path(config_dir, font_value)
+            effects = None
+            effects_data = overlay_data.get("effects")
+            if isinstance(effects_data, dict):
+                effects = OverlayTextEffects(
+                    shadow_color=effects_data.get("shadow_color"),
+                    shadow_x=_parse_optional_int(effects_data.get("shadow_x")),
+                    shadow_y=_parse_optional_int(effects_data.get("shadow_y")),
+                    border_color=effects_data.get("border_color"),
+                    border_width=_parse_optional_int(effects_data.get("border_width")),
+                    box=bool(effects_data.get("box", False)),
+                    box_color=effects_data.get("box_color"),
+                    box_border=_parse_optional_int(effects_data.get("box_border")),
+                )
             overlay = OverlayTextConfig(
                 text=text_value,
                 font=font_path,
                 fontsize=int(overlay_data.get("fontsize", 48)),
                 color=overlay_data.get("color", "white"),
                 position=overlay_data.get("position", "(w-text_w)/2:(h-text_h)-40"),
+                effects=effects,
             )
 
     spectrum_data = data.get("spectrum", {})
