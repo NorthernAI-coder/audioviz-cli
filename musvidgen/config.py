@@ -65,6 +65,8 @@ class MasteringConfig:
     loudnorm_lra: float = 11.0
     codec: str = "libmp3lame"
     bitrate: str = "320k"
+    wav_codec: str | None = None
+    wav_bit_depth: int = 24
 
 
 @dataclass
@@ -97,6 +99,12 @@ def _parse_float(value: Any, default: float) -> float:
     if value is None:
         return default
     return float(value)
+
+
+def _parse_int(value: Any, default: int) -> int:
+    if value is None:
+        return default
+    return int(value)
 
 
 def load_config(config_path: Path) -> ProjectConfig:
@@ -180,6 +188,11 @@ def load_config(config_path: Path) -> ProjectConfig:
         compressor_data = mastering_data.get("compressor", {})
         limiter_data = mastering_data.get("limiter", {})
         loudnorm_data = mastering_data.get("loudnorm", {})
+        wav_data = mastering_data.get("wav", {})
+        wav_codec = wav_data.get("codec") or None
+        wav_bit_depth = _parse_int(wav_data.get("bit_depth"), 24)
+        if wav_bit_depth not in (16, 24, 32):
+            raise ConfigError("mastering.wav.bit_depth must be 16, 24, or 32")
         mastering = MasteringConfig(
             enabled=bool(mastering_data.get("enabled", True)),
             highpass=_parse_float(mastering_data.get("highpass"), 40.0),
@@ -194,6 +207,8 @@ def load_config(config_path: Path) -> ProjectConfig:
             loudnorm_lra=_parse_float(loudnorm_data.get("LRA"), 11.0),
             codec=mastering_data.get("codec", "libmp3lame"),
             bitrate=mastering_data.get("bitrate", "320k"),
+            wav_codec=wav_codec,
+            wav_bit_depth=wav_bit_depth,
         )
 
     _validate_paths(background_image, audio, lyrics)

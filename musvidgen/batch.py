@@ -10,7 +10,8 @@ from musvidgen.mastering import (
     build_mastering_command,
     describe_mastering,
     is_wav,
-    mastered_output_path,
+    mastered_mp3_path,
+    mastered_wav_path,
 )
 from musvidgen.runner import RunnerError, run_command
 from musvidgen.timeline import TimelineError, build_timeline
@@ -26,22 +27,27 @@ def render_config(
     audio_path = config.audio
     mastering = config.mastering
     print(f"Rendering {config_path}")
-    print(f"Audio source: {audio_path}")
+    print(f"Original audio source: {audio_path}")
     if mastering and mastering.enabled:
         print(f"Mastering config: {describe_mastering(mastering)}")
         if is_wav(audio_path):
-            mastered_path = mastered_output_path(audio_path)
-            print(f"Step 1/2: Mastering WAV audio -> {mastered_path}")
+            mastered_mp3 = mastered_mp3_path(audio_path)
+            mastered_wav = mastered_wav_path(audio_path)
+            print(
+                "Step 1/2: Mastering WAV audio -> "
+                f"{mastered_wav} (also writing {mastered_mp3})"
+            )
             mastering_command = build_mastering_command(
                 mastering,
                 audio_path,
-                mastered_path,
+                mastered_mp3,
+                mastered_wav,
                 app_config.ffmpeg,
             )
             if print_command:
                 print(f"FFmpeg mastering command: {list2cmdline(mastering_command)}")
             run_command(mastering_command)
-            audio_path = mastered_path
+            audio_path = mastered_wav
             render_step = 2
             total_steps = 2
         else:
@@ -56,6 +62,7 @@ def render_config(
         render_step = 1
         total_steps = 1
 
+    print(f"Audio source for video: {audio_path}")
     timeline = build_timeline(audio_path, app_config.ffprobe)
     print(
         f"Step {render_step}/{total_steps}: Rendering video "

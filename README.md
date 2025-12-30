@@ -134,8 +134,10 @@ Waveform example:
 
 ### Mastering (optional WAV pre-processing)
 
-Enable mastering to pre-process a WAV file into a `*_mastered.mp3` before rendering.
-If the audio input is not WAV, mastering is skipped even if enabled.
+Enable mastering to pre-process a WAV file into `*_mastered.mp3` and `*_mastered.wav`
+before rendering. The WAV output is used for the video render. If the audio input is
+not WAV, mastering is skipped even if enabled. The default WAV output is 24-bit PCM
+(`pcm_s24le`), configurable via the `wav` block.
 
 Example:
 
@@ -160,7 +162,11 @@ Example:
       "LRA": 11
     },
     "codec": "libmp3lame",
-    "bitrate": "320k"
+    "bitrate": "320k",
+    "wav": {
+      "codec": "pcm_s24le",
+      "bit_depth": 24
+    }
   }
 }
 ```
