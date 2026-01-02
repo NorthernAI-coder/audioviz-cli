@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 
 class ConfigError(ValueError):
@@ -93,13 +93,26 @@ class ProjectConfig:
     mastering: MasteringConfig | None = None
 
 
-def _resolve_path(config_dir: Path, value: str | None) -> Path | None:
+def _resolve_path(
+    config_dir: Path,
+    value: str | None,
+    search_dirs: Iterable[Path | None] | None = None,
+) -> Path | None:
     if value is None:
         return None
     path = Path(value)
-    if not path.is_absolute():
-        path = config_dir / path
-    return path
+    if path.is_absolute():
+        return path
+    bases = [config_dir]
+    if search_dirs:
+        for directory in search_dirs:
+            if directory:
+                bases.append(directory)
+    for base in bases:
+        candidate = base / path
+        if candidate.exists():
+            return candidate
+    return bases[0] / path
 
 
 def _require_field(data: dict[str, Any], field: str) -> Any:
@@ -132,14 +145,23 @@ def _parse_optional_bool(data: dict[str, Any], key: str) -> bool | None:
     return bool(data.get(key))
 
 
-def load_config(config_path: Path) -> ProjectConfig:
-    config_path = _resolve_config_path(config_path)
+def load_config(
+    config_path: Path,
+    cover_images_dir: Path | None = None,
+    ttf_fonts_dir: Path | None = None,
+    project_root_dir: Path | None = None,
+) -> ProjectConfig:
+    config_path = _resolve_config_path(config_path, project_root_dir)
     config_dir = config_path.parent
 
     with config_path.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
 
-    background_image = _resolve_path(config_dir, _require_field(data, "background_image"))
+    background_image = _resolve_path(
+        config_dir,
+        _require_field(data, "background_image"),
+        search_dirs=(cover_images_dir,),
+    )
     audio = _resolve_path(config_dir, _require_field(data, "audio"))
     lyrics = _resolve_path(config_dir, data.get("lyrics"))
 
@@ -151,7 +173,11 @@ def load_config(config_path: Path) -> ProjectConfig:
             font_value = overlay_data.get("font")
             font_path = None
             if isinstance(font_value, str) and font_value.strip():
-                font_path = _resolve_path(config_dir, font_value)
+                font_path = _resolve_path(
+                    config_dir,
+                    font_value,
+                    search_dirs=(ttf_fonts_dir,),
+                )
             effects = None
             effects_data = overlay_data.get("effects")
             if isinstance(effects_data, dict):
@@ -269,13 +295,20 @@ def load_config(config_path: Path) -> ProjectConfig:
     )
 
 
-def _resolve_config_path(raw_path: Path | str) -> Path:
-    """Resolve the config path, falling back to bundled configs if needed."""
+def _resolve_config_path(
+    raw_path: Path | str,
+    project_root_dir: Path | None = None,
+) -> Path:
+    """Resolve the config path, falling back to project root/bundled configs if needed."""
     path = Path(raw_path)
     if path.exists():
         return path
 
     if not path.is_absolute():
+        if project_root_dir:
+            candidate = project_root_dir / path
+            if candidate.exists():
+                return candidate
         bundled = Path(__file__).parent / path
         if bundled.exists():
             return bundled

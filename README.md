@@ -51,11 +51,16 @@ You can optionally set ffmpeg/ffprobe paths in a global config at `~/.musvidgen/
 ```json
 {
   "ffmpeg": "/usr/local/bin/ffmpeg",
-  "ffprobe": "/usr/local/bin/ffprobe"
+  "ffprobe": "/usr/local/bin/ffprobe",
+  "cover_images_dir": "/path/to/covers",
+  "ttf_fonts_dir": "/path/to/fonts",
+  "project_root_dir": "/path/to/projects"
 }
 ```
 
 Use `--app-config /path/to/config.json` to point to a different file. Relative paths in this file are resolved relative to the config file itself. If you pass a relative path to `--app-config`, it is looked up in the current directory first and then inside the `musvidgen/` package (so `--app-config config.json` finds `musvidgen/config.json`). Leave keys out to fall back to executables on `PATH`.
+
+`cover_images_dir` is searched (after the project folder) when resolving `background_image` paths. `ttf_fonts_dir` is searched (after the project folder) when resolving `overlay_text.font` paths. `project_root_dir` is used to resolve JSON config paths passed to `render` or `batch` when they are relative and not found in the current directory.
 
 ## Configuration
 

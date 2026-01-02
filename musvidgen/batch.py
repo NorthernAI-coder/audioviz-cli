@@ -23,7 +23,12 @@ def render_config(
     print_command: bool = False,
 ) -> None:
     app_config = app_config or load_app_config()
-    config = load_config(config_path)
+    config = load_config(
+        config_path,
+        cover_images_dir=app_config.cover_images_dir,
+        ttf_fonts_dir=app_config.ttf_fonts_dir,
+        project_root_dir=app_config.project_root_dir,
+    )
     audio_path = config.audio
     mastering = config.mastering
     print(f"Rendering {config_path}")
@@ -74,12 +79,25 @@ def render_config(
     run_command(command.args)
 
 
+def _resolve_batch_directory(
+    directory: Path,
+    project_root_dir: Path | None,
+) -> Path:
+    if directory.exists() or directory.is_absolute() or not project_root_dir:
+        return directory
+    candidate = project_root_dir / directory
+    if candidate.exists():
+        return candidate
+    return directory
+
+
 def batch_render(
     directory: Path,
     app_config: AppConfig | None = None,
     print_command: bool = False,
 ) -> None:
     app_config = app_config or load_app_config()
+    directory = _resolve_batch_directory(directory, app_config.project_root_dir)
     for config_path in sorted(Path(directory).glob("*.json")):
         try:
             render_config(config_path, app_config, print_command=print_command)

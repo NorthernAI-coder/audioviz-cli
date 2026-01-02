@@ -12,6 +12,9 @@ from musvidgen.config import ConfigError
 class AppConfig:
     ffmpeg: str = "ffmpeg"
     ffprobe: str = "ffprobe"
+    cover_images_dir: Path | None = None
+    ttf_fonts_dir: Path | None = None
+    project_root_dir: Path | None = None
 
 
 def load_app_config(path: Path | None = None) -> AppConfig:
@@ -28,22 +31,38 @@ def load_app_config(path: Path | None = None) -> AppConfig:
 
     ffmpeg = _resolve_executable(config_path.parent, data.get("ffmpeg"))
     ffprobe = _resolve_executable(config_path.parent, data.get("ffprobe"))
+    cover_images_dir = _resolve_path(config_path.parent, data.get("cover_images_dir"))
+    ttf_fonts_dir = _resolve_path(config_path.parent, data.get("ttf_fonts_dir"))
+    project_root_dir = _resolve_path(config_path.parent, data.get("project_root_dir"))
 
     config = AppConfig()
     if ffmpeg:
         config.ffmpeg = ffmpeg
     if ffprobe:
         config.ffprobe = ffprobe
+    if cover_images_dir:
+        config.cover_images_dir = cover_images_dir
+    if ttf_fonts_dir:
+        config.ttf_fonts_dir = ttf_fonts_dir
+    if project_root_dir:
+        config.project_root_dir = project_root_dir
     return config
 
 
 def _resolve_executable(config_dir: Path, value: Any) -> str | None:
+    candidate = _resolve_path(config_dir, value)
+    if candidate is None:
+        return None
+    return str(candidate)
+
+
+def _resolve_path(config_dir: Path, value: Any) -> Path | None:
     if not value:
         return None
     candidate = Path(value)
     if candidate.is_absolute():
-        return str(candidate)
-    return str(config_dir / candidate)
+        return candidate
+    return config_dir / candidate
 
 
 def _default_config_path() -> Path:
