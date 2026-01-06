@@ -28,8 +28,21 @@ def build_parser() -> argparse.ArgumentParser:
     render = subparsers.add_parser("render", help="Render a single configuration")
     render.add_argument("config", type=Path, help="Path to JSON config")
 
-    batch = subparsers.add_parser("batch", help="Render all configs in a directory")
-    batch.add_argument("directory", type=Path, help="Directory containing JSON configs")
+    batch = subparsers.add_parser(
+        "batch",
+        help="Render configs in a directory or WAVs with a shared config",
+    )
+    batch.add_argument(
+        "directory",
+        type=Path,
+        help="Directory containing JSON configs or WAV files",
+    )
+    batch.add_argument(
+        "--config",
+        dest="template_config",
+        type=Path,
+        help="Use a single JSON config as a template for all WAV files in the directory",
+    )
 
     lyrics = subparsers.add_parser("lyrics", help="Generate ASS lyrics from text and audio")
     lyrics.add_argument("audio", type=Path, help="Path to MP3/WAV")
@@ -71,7 +84,12 @@ def main() -> None:
                 f"Wrote {output}: duration={total:.2f}s, sections={sections_count}, lines={lines_count}"
             )
         elif args.command == "batch":
-            batch_render(args.directory, app_config, print_command=args.print_command)
+            batch_render(
+                args.directory,
+                app_config,
+                print_command=args.print_command,
+                template_config=args.template_config,
+            )
     except (AssgenError, ConfigError, RunnerError, TimelineError) as exc:
         parser.error(str(exc))
 

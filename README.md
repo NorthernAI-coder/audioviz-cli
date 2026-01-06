@@ -213,3 +213,12 @@ python -m musvidgen batch /path/to/configs
 ```
 
 This scans for `*.json` files and renders each configuration.
+
+To reuse a single config for all WAV files in a directory:
+
+```bash
+python -m musvidgen batch --config /path/to/template.json /path/to/wavs
+```
+
+The WAV filename (without extension) is used as the output base name; the output
+directory and extension come from the template `output.path`.

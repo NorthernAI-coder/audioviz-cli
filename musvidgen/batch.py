@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from subprocess import list2cmdline
 
 from musvidgen.app_config import AppConfig, load_app_config
-from musvidgen.config import ConfigError, load_config
+from musvidgen.config import ConfigError, OutputConfig, ProjectConfig, load_config
 from musvidgen.ffmpeg_builder import build_command
 from musvidgen.mastering import (
     build_mastering_command,
@@ -17,21 +18,17 @@ from musvidgen.runner import RunnerError, run_command
 from musvidgen.timeline import TimelineError, build_timeline
 
 
-def render_config(
-    config_path: Path,
+def render_project_config(
+    config: ProjectConfig,
     app_config: AppConfig | None = None,
     print_command: bool = False,
+    label: str | None = None,
 ) -> None:
     app_config = app_config or load_app_config()
-    config = load_config(
-        config_path,
-        cover_images_dir=app_config.cover_images_dir,
-        ttf_fonts_dir=app_config.ttf_fonts_dir,
-        project_root_dir=app_config.project_root_dir,
-    )
     audio_path = config.audio
     mastering = config.mastering
-    print(f"Rendering {config_path}")
+    render_label = label or str(config.output.path)
+    print(f"Rendering {render_label}")
     print(f"Original audio source: {audio_path}")
     if mastering and mastering.enabled:
         print(f"Mastering config: {describe_mastering(mastering)}")
@@ -79,6 +76,26 @@ def render_config(
     run_command(command.args)
 
 
+def render_config(
+    config_path: Path,
+    app_config: AppConfig | None = None,
+    print_command: bool = False,
+) -> None:
+    app_config = app_config or load_app_config()
+    config = load_config(
+        config_path,
+        cover_images_dir=app_config.cover_images_dir,
+        ttf_fonts_dir=app_config.ttf_fonts_dir,
+        project_root_dir=app_config.project_root_dir,
+    )
+    render_project_config(
+        config,
+        app_config,
+        print_command=print_command,
+        label=str(config_path),
+    )
+
+
 def _resolve_batch_directory(
     directory: Path,
     project_root_dir: Path | None,
@@ -95,11 +112,70 @@ def batch_render(
     directory: Path,
     app_config: AppConfig | None = None,
     print_command: bool = False,
+    template_config: Path | None = None,
 ) -> None:
     app_config = app_config or load_app_config()
     directory = _resolve_batch_directory(directory, app_config.project_root_dir)
+    if template_config:
+        _batch_render_with_template(
+            directory,
+            template_config,
+            app_config,
+            print_command=print_command,
+        )
+        return
     for config_path in sorted(Path(directory).glob("*.json")):
         try:
             render_config(config_path, app_config, print_command=print_command)
         except (ConfigError, RunnerError, TimelineError) as exc:
             print(f"Failed to render {config_path}: {exc}")
+
+
+def _batch_render_with_template(
+    directory: Path,
+    template_config: Path,
+    app_config: AppConfig,
+    print_command: bool = False,
+) -> None:
+    config = load_config(
+        template_config,
+        cover_images_dir=app_config.cover_images_dir,
+        ttf_fonts_dir=app_config.ttf_fonts_dir,
+        project_root_dir=app_config.project_root_dir,
+    )
+    print(f"Using batch template: {template_config}")
+    wav_files = [
+        path
+        for path in sorted(Path(directory).glob("*"))
+        if path.is_file() and path.suffix.lower() == ".wav"
+    ]
+    if not wav_files:
+        print(f"No WAV files found in {directory}")
+        return
+    for audio_path in wav_files:
+        derived_config = _derive_config(config, audio_path)
+        try:
+            render_project_config(
+                derived_config,
+                app_config,
+                print_command=print_command,
+                label=str(audio_path),
+            )
+        except (ConfigError, RunnerError, TimelineError) as exc:
+            print(f"Failed to render {audio_path}: {exc}")
+
+
+def _derive_config(template: ProjectConfig, audio_path: Path) -> ProjectConfig:
+    output = _derive_output(template.output, audio_path)
+    return replace(template, audio=audio_path, output=output)
+
+
+def _derive_output(
+    template_output: OutputConfig | None,
+    audio_path: Path,
+) -> OutputConfig:
+    if template_output is None:
+        return OutputConfig(path=audio_path.with_suffix(".mp4"))
+    suffix = template_output.path.suffix or ".mp4"
+    output_path = template_output.path.parent / f"{audio_path.stem}{suffix}"
+    return replace(template_output, path=output_path)
