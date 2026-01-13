@@ -85,7 +85,7 @@ class MasteringConfig:
 @dataclass
 class ProjectConfig:
     background_image: Path
-    audio: Path
+    audio: Path | None
     lyrics: Path | None = None
     overlay_text: OverlayTextConfig | None = None
     spectrum: SpectrumConfig = field(default_factory=SpectrumConfig)
@@ -150,6 +150,7 @@ def load_config(
     cover_images_dir: Path | None = None,
     ttf_fonts_dir: Path | None = None,
     project_root_dir: Path | None = None,
+    allow_missing_audio: bool = False,
 ) -> ProjectConfig:
     config_path = _resolve_config_path(config_path, project_root_dir)
     config_dir = config_path.parent
@@ -162,7 +163,10 @@ def load_config(
         _require_field(data, "background_image"),
         search_dirs=(cover_images_dir,),
     )
-    audio = _resolve_path(config_dir, _require_field(data, "audio"))
+    audio_value = data.get("audio")
+    if audio_value is None and not allow_missing_audio:
+        raise ConfigError("Missing required field: audio")
+    audio = _resolve_path(config_dir, audio_value) if audio_value is not None else None
     lyrics = _resolve_path(config_dir, data.get("lyrics"))
 
     overlay = None
@@ -246,7 +250,7 @@ def load_config(
             audio_codec=output_data.get("audio_codec", "aac"),
         )
 
-    if background_image is None or audio is None:
+    if background_image is None or (audio is None and not allow_missing_audio):
         raise ConfigError("background_image and audio must be set")
 
     if output is None:
@@ -282,7 +286,7 @@ def load_config(
             wav_bit_depth=wav_bit_depth,
         )
 
-    _validate_paths(background_image, audio, lyrics)
+    _validate_paths(background_image, audio, lyrics, allow_missing_audio=allow_missing_audio)
 
     return ProjectConfig(
         background_image=background_image,
@@ -316,9 +320,18 @@ def _resolve_config_path(
     raise ConfigError(f"Config file not found: {path}")
 
 
-def _validate_paths(background: Path, audio: Path, lyrics: Path | None) -> None:
-    for label, path in ("background_image", background), ("audio", audio):
-        if not path.exists():
-            raise ConfigError(f"{label} does not exist: {path}")
+def _validate_paths(
+    background: Path,
+    audio: Path | None,
+    lyrics: Path | None,
+    allow_missing_audio: bool = False,
+) -> None:
+    if not background.exists():
+        raise ConfigError(f"background_image does not exist: {background}")
+    if audio is None:
+        if not allow_missing_audio:
+            raise ConfigError("audio must be set")
+    elif not audio.exists():
+        raise ConfigError(f"audio does not exist: {audio}")
     if lyrics and not lyrics.exists():
         raise ConfigError(f"lyrics does not exist: {lyrics}")

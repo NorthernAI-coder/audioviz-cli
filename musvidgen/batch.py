@@ -25,6 +25,8 @@ def render_project_config(
     label: str | None = None,
 ) -> None:
     app_config = app_config or load_app_config()
+    if config.audio is None:
+        raise ConfigError("audio must be set before rendering")
     audio_path = config.audio
     mastering = config.mastering
     render_label = label or str(config.output.path)
@@ -142,12 +144,15 @@ def _batch_render_with_template(
         cover_images_dir=app_config.cover_images_dir,
         ttf_fonts_dir=app_config.ttf_fonts_dir,
         project_root_dir=app_config.project_root_dir,
+        allow_missing_audio=True,
     )
     print(f"Using batch template: {template_config}")
     wav_files = [
         path
         for path in sorted(Path(directory).glob("*"))
-        if path.is_file() and path.suffix.lower() == ".wav"
+        if path.is_file()
+        and path.suffix.lower() == ".wav"
+        and not path.stem.endswith("_mastered")
     ]
     if not wav_files:
         print(f"No WAV files found in {directory}")
@@ -167,7 +172,19 @@ def _batch_render_with_template(
 
 def _derive_config(template: ProjectConfig, audio_path: Path) -> ProjectConfig:
     output = _derive_output(template.output, audio_path)
-    return replace(template, audio=audio_path, output=output)
+    derived = replace(template, audio=audio_path, output=output)
+    return _apply_filename_template(derived, audio_path.stem)
+
+
+def _apply_filename_template(config: ProjectConfig, filename: str) -> ProjectConfig:
+    overlay_text = config.overlay_text
+    if overlay_text and "{filename}" in overlay_text.text:
+        overlay_text = replace(
+            overlay_text,
+            text=overlay_text.text.replace("{filename}", filename),
+        )
+        return replace(config, overlay_text=overlay_text)
+    return config
 
 
 def _derive_output(

@@ -8,10 +8,40 @@ JSON configuration file that references your background image, audio, and option
 - Python 3.10+
 - `ffmpeg` and `ffprobe` available on PATH
 
+## Environment setup
+
+Create a virtual environment and install the package in editable mode:
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment:
+
+```bash
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
+# macOS/Linux
+source .venv/bin/activate
+```
+
+Install the project:
+
+```bash
+pip install -e .
+```
+
 ## Quick start
 
 ```bash
 python -m musvidgen render examples/config.json
+```
+
+If installed, you can also use the console script:
+
+```bash
+musvidgen render examples/config.json
 ```
 
 ## Lyrics generation
@@ -220,5 +250,9 @@ To reuse a single config for all WAV files in a directory:
 python -m musvidgen batch --config /path/to/template.json /path/to/wavs
 ```
 
-The WAV filename (without extension) is used as the output base name; the output
+The template config can omit the `audio` field; each WAV file is used as the audio
+source. The WAV filename (without extension) is used as the output base name; the output
 directory and extension come from the template `output.path`.
+
+When using a template config, `{filename}` in `overlay_text.text` is replaced with the
+current WAV filename (without extension).

@@ -1,0 +1,241 @@
+Metadata-Version: 2.4
+Name: musvidgen
+Version: 0.1.0
+Summary: CLI tool to generate music videos with FFmpeg.
+License: MIT License
+        
+        Copyright (c) 2025 Jean Schmitz
+        
+        Permission is hereby granted, free of charge, to any person obtaining a copy
+        of this software and associated documentation files (the "Software"), to deal
+        in the Software without restriction, including without limitation the rights
+        to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+        copies of the Software, and to permit persons to whom the Software is
+        furnished to do so, subject to the following conditions:
+        
+        The above copyright notice and this permission notice shall be included in all
+        copies or substantial portions of the Software.
+        
+        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+        IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+        FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+        LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+        OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+        SOFTWARE.
+        
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Dynamic: license-file
+
+# musvidgen
+
+CLI tool to generate music videos using FFmpeg. The video composition is driven by a single
+JSON configuration file that references your background image, audio, and optional lyrics.
+
+## Requirements
+
+- Python 3.10+
+- `ffmpeg` and `ffprobe` available on PATH
+
+## Quick start
+
+```bash
+python -m musvidgen render examples/config.json
+```
+
+## Lyrics generation
+
+Create a centered ASS subtitle file from a TXT file and audio:
+
+```bash
+python -m musvidgen lyrics /path/to/song.mp3 /path/to/lyrics.txt /path/to/lyrics.ass
+```
+
+You can use plain text with section headers (e.g. `[Chorus]`) or LRC-style timestamps
+to sync lyrics more precisely, for example:
+
+```text
+[00:12.40] First line
+[00:18.10] Second line
+```
+
+If you already have an aeneas `map.json`, you can use it directly:
+
+```bash
+python -m musvidgen lyrics --map /path/to/map.json /path/to/song.mp3 /path/to/lyrics.txt /path/to/lyrics.ass
+```
+
+Then reference it from your project config:
+
+```json
+{
+  "lyrics": "lyrics.ass"
+}
+```
+
+## Global configuration
+
+You can optionally set ffmpeg/ffprobe paths in a global config at `~/.musvidgen/config.json`:
+
+```json
+{
+  "ffmpeg": "/usr/local/bin/ffmpeg",
+  "ffprobe": "/usr/local/bin/ffprobe"
+}
+```
+
+Use `--app-config /path/to/config.json` to point to a different file. Relative paths in this file are resolved relative to the config file itself. If you pass a relative path to `--app-config`, it is looked up in the current directory first and then inside the `musvidgen/` package (so `--app-config config.json` finds `musvidgen/config.json`). Leave keys out to fall back to executables on `PATH`.
+
+## Configuration
+
+See `examples/config.json` for a full example.
+
+Key fields:
+
+- `background_image`: path to PNG/JPEG
+- `audio`: path to MP3/WAV
+- `lyrics`: optional path to `.ass` or `.srt`
+- `overlay_text`: optional static text overlay
+- `spectrum`: waveform/spectrum settings
+- `output`: output file and codec settings
+
+### Text overlay
+
+The overlay is only rendered when `overlay_text.text` is a non-empty string. You can
+set font size, color, position, and optionally provide a font file (relative paths
+are resolved from the JSON config file).
+
+Example:
+
+```json
+{
+  "overlay_text": {
+    "text": "My Song Title",
+    "font": "MyFont.ttf",
+    "fontsize": 48,
+    "color": "white",
+    "position": "(w-text_w)/2:(h-text_h)-40",
+    "effects": {
+      "shadow_color": "black",
+      "shadow_x": 2,
+      "shadow_y": 2,
+      "border_color": "black",
+      "border_width": 2,
+      "box": true,
+      "box_color": "black@0.4",
+      "box_border": 8
+    }
+  }
+}
+```
+
+### Waveform/spectrum settings
+
+The `spectrum` block controls the audio visualization that is layered on top of the
+background. The spectrum background is keyed out (black becomes transparent), so only
+the waveform/spectrum itself is visible.
+
+Available fields (all optional):
+
+- `enabled` (bool): enable/disable the visualization (default: `true`)
+- `mode` (string): `spectrum` (frequency bars) or `waves` (waveform line)
+- `size` (string): output size of the visualization, e.g. `1280x200`
+- `color` (string): FFmpeg `showspectrum` color mode, e.g. `intensity` (only used for `spectrum`)
+- `slide` (string): FFmpeg `showspectrum` slide mode, e.g. `scroll` (only used for `spectrum`)
+- `waves_mode` (string): FFmpeg `showwaves` draw mode, e.g. `line` (only used for `waves`)
+- `waves_rate` (int): output fps for `showwaves` (lower values look calmer)
+- `waves_samples` (int, optional): samples per frame for `showwaves` (higher values look smoother)
+- `waves_color` (string, optional): waveform color for `showwaves`, e.g. `white`
+- `waves_transparent` (bool): if `true`, key out black so only the wave is visible
+- `waves_width` (int, optional): override waveform width (uses `size` if unset)
+- `waves_height` (int, optional): override waveform height (uses `size` if unset)
+- `waves_thickness` (int): line thickness multiplier (values > 1 use a blur pass)
+- `waves_centered` (bool): center the waveform on the background, ignoring `position`
+- `waves_draw` (string, optional): `scale` or `full` draw mode for `showwaves` (default: `full`)
+- `waves_scale` (string, optional): amplitude scale for `showwaves` (`lin`, `log`, `sqrt`, `cbrt`, default: `sqrt`)
+- `waves_legacy` (bool): use the original `showwaves` settings for compatibility (still uses `waves_rate`)
+- `position` (string): overlay position in FFmpeg `x:y` syntax, e.g. `0:520`
+
+Example:
+
+```json
+{
+  "spectrum": {
+    "enabled": true,
+    "mode": "spectrum",
+    "size": "1280x200",
+    "color": "intensity",
+    "slide": "scroll",
+    "position": "0:520"
+  }
+}
+```
+
+Waveform example:
+
+```json
+{
+  "spectrum": {
+    "enabled": true,
+    "mode": "waves",
+    "waves_legacy": false,
+    "waves_mode": "p2p",
+    "waves_rate": 15,
+    "waves_samples": 4,
+    "waves_thickness": 1,
+    "waves_color": "#8A2A2A",
+    "waves_width": 700,
+    "waves_height": 100,
+    "waves_transparent": true
+  }
+}
+```
+
+### Mastering (optional WAV pre-processing)
+
+Enable mastering to pre-process a WAV file into `*_mastered.mp3` and `*_mastered.wav`
+before rendering. The WAV output is used for the video render. If the audio input is
+not WAV, mastering is skipped even if enabled. The default WAV output is 24-bit PCM
+(`pcm_s24le`), configurable via the `wav` block.
+
+Example:
+
+```json
+{
+  "mastering": {
+    "enabled": true,
+    "highpass": 40,
+    "lowpass": 18000,
+    "compressor": {
+      "threshold": "-18dB",
+      "ratio": 3,
+      "attack": 20,
+      "release": 250
+    },
+    "limiter": {
+      "limit": 0.95
+    },
+    "loudnorm": {
+      "I": -14,
+      "TP": -1.0,
+      "LRA": 11
+    },
+    "codec": "libmp3lame",
+    "bitrate": "320k",
+    "wav": {
+      "codec": "pcm_s24le",
+      "bit_depth": 24
+    }
+  }
+}
+```
+
+## Batch mode
+
+```bash
+python -m musvidgen batch /path/to/configs
+```
+
+This scans for `*.json` files and renders each configuration.
