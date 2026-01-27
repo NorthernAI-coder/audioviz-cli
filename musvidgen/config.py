@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -63,16 +64,37 @@ class OutputConfig:
     audio_codec: str = "aac"
 
 
+def _default_eq_curve() -> list[tuple[float, float]]:
+    return [
+        (30.0, -24.0),
+        (40.0, -6.0),
+        (80.0, -2.0),
+        (120.0, -1.0),
+        (180.0, 0.0),
+        (200.0, 0.0),
+    ]
+
+
 @dataclass
 class MasteringConfig:
     enabled: bool = True
-    highpass: float = 40.0
-    lowpass: float = 18000.0
-    compressor_threshold: str = "-18dB"
-    compressor_ratio: float = 3.0
-    compressor_attack: float = 20.0
-    compressor_release: float = 250.0
-    limiter_limit: float = 0.95
+    sample_rate: int = 44100
+    highpass: float = 20.0
+    highpass_poles: int = 2
+    lowpass: float | None = None
+    compressor_threshold_db: float = -18.0
+    compressor_noise_floor_db: float = -60.0
+    compressor_ratio: float = 2.0
+    compressor_attack_ms: float = 10.0
+    compressor_release_ms: float = 120.0
+    compressor_mode: str = "compand"
+    eq_enabled: bool = False
+    eq_curve: list[tuple[float, float]] = field(default_factory=_default_eq_curve)
+    eq_filter: str = "firequalizer"
+    limiter_limit_db: float = -1.0
+    limiter_attack_ms: float = 5.0
+    limiter_release_ms: float = 10.0
+    limiter_auto_level: bool = False
     loudnorm_integrated: float = -14.0
     loudnorm_true_peak: float = -1.0
     loudnorm_lra: float = 11.0
@@ -132,6 +154,162 @@ def _parse_int(value: Any, default: int) -> int:
         return default
     return int(value)
 
+
+def _parse_optional_float(value: Any) -> float | None:
+    if value is None:
+        return None
+    return float(value)
+
+
+def _parse_db(value: Any, default: float) -> float:
+    if value is None:
+        return default
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    if text.lower().endswith("db"):
+        text = text[:-2].strip()
+    return float(text)
+
+
+def _parse_db_or_linear(value: Any, default_db: float) -> float:
+    if value is None:
+        return default_db
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lower().endswith("db"):
+            return float(text[:-2].strip())
+        value = float(text)
+    val = float(value)
+    if 0 < val <= 1:
+        return 20.0 * math.log10(val)
+    return val
+
+
+def _parse_eq_curve(value: Any) -> list[tuple[float, float]] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise ConfigError("mastering.eq.curve must be a list")
+    curve: list[tuple[float, float]] = []
+    for entry in value:
+        if isinstance(entry, dict):
+            freq = entry.get("freq")
+            gain = entry.get("gain")
+        elif isinstance(entry, (list, tuple)) and len(entry) == 2:
+            freq, gain = entry
+        else:
+            raise ConfigError("mastering.eq.curve entries must be objects or [freq, gain]")
+        if freq is None or gain is None:
+            raise ConfigError("mastering.eq.curve entries must include freq and gain")
+        curve.append((float(freq), float(gain)))
+    return curve
+
+
+def _parse_mastering_config(mastering_data: dict[str, Any]) -> MasteringConfig:
+    compressor_data = mastering_data.get("compressor") or {}
+    limiter_data = mastering_data.get("limiter") or {}
+    loudnorm_data = mastering_data.get("loudnorm") or {}
+    wav_data = mastering_data.get("wav") or {}
+    eq_data = mastering_data.get("eq") or {}
+    if not isinstance(compressor_data, dict):
+        raise ConfigError("mastering.compressor must be an object")
+    if not isinstance(limiter_data, dict):
+        raise ConfigError("mastering.limiter must be an object")
+    if not isinstance(loudnorm_data, dict):
+        raise ConfigError("mastering.loudnorm must be an object")
+    if not isinstance(wav_data, dict):
+        raise ConfigError("mastering.wav must be an object")
+    if not isinstance(eq_data, dict):
+        raise ConfigError("mastering.eq must be an object")
+
+    wav_codec = wav_data.get("codec") or None
+    wav_bit_depth = _parse_int(wav_data.get("bit_depth"), 24)
+    if wav_bit_depth not in (16, 24, 32):
+        raise ConfigError("mastering.wav.bit_depth must be 16, 24, or 32")
+
+    compressor_mode = (
+        compressor_data.get("mode")
+        or compressor_data.get("type")
+        or mastering_data.get("compressor_mode")
+        or "compand"
+    )
+    compressor_mode = str(compressor_mode).lower()
+    if compressor_mode not in ("compand", "acompressor"):
+        raise ConfigError("mastering.compressor.mode must be compand or acompressor")
+
+    eq_enabled = False
+    eq_curve = None
+    eq_filter = "firequalizer"
+    if isinstance(eq_data, dict) and eq_data:
+        eq_enabled = bool(eq_data.get("enabled", True))
+        eq_curve = _parse_eq_curve(eq_data.get("curve"))
+        eq_filter = str(eq_data.get("filter", eq_filter)).lower()
+        if eq_filter not in ("firequalizer",):
+            raise ConfigError("mastering.eq.filter must be firequalizer")
+
+    limiter_limit_db = _parse_db_or_linear(
+        limiter_data.get("limit_db", limiter_data.get("limit")),
+        -1.0,
+    )
+    limiter_attack_ms = _parse_float(limiter_data.get("attack"), 5.0)
+    limiter_release_ms = _parse_optional_float(limiter_data.get("release"))
+    limiter_hold_ms = _parse_optional_float(limiter_data.get("hold"))
+    if limiter_release_ms is None and limiter_hold_ms is not None:
+        limiter_release_ms = limiter_hold_ms
+    if limiter_release_ms is None:
+        limiter_release_ms = 10.0
+    limiter_auto_level = bool(limiter_data.get("auto_level", limiter_data.get("level", False)))
+
+    highpass_poles = _parse_int(mastering_data.get("highpass_poles"), 2)
+    if highpass_poles not in (1, 2):
+        raise ConfigError("mastering.highpass_poles must be 1 or 2")
+
+    compressor_threshold_db = _parse_db_or_linear(
+        compressor_data.get("threshold"),
+        -18.0,
+    )
+    compressor_noise_floor_db = _parse_db(
+        compressor_data.get("noise_floor"),
+        -60.0,
+    )
+    compressor_ratio = _parse_float(compressor_data.get("ratio"), 2.0)
+    if compressor_ratio < 1:
+        raise ConfigError("mastering.compressor.ratio must be >= 1")
+    if compressor_noise_floor_db > compressor_threshold_db:
+        raise ConfigError("mastering.compressor.noise_floor must be <= threshold")
+
+    sample_rate = _parse_int(mastering_data.get("sample_rate"), 44100)
+    if sample_rate <= 0:
+        raise ConfigError("mastering.sample_rate must be > 0")
+
+    return MasteringConfig(
+        enabled=bool(mastering_data.get("enabled", True)),
+        sample_rate=sample_rate,
+        highpass=_parse_float(mastering_data.get("highpass"), 20.0),
+        highpass_poles=highpass_poles,
+        lowpass=_parse_optional_float(mastering_data.get("lowpass")),
+        compressor_threshold_db=compressor_threshold_db,
+        compressor_noise_floor_db=compressor_noise_floor_db,
+        compressor_ratio=compressor_ratio,
+        compressor_attack_ms=_parse_float(compressor_data.get("attack"), 10.0),
+        compressor_release_ms=_parse_float(compressor_data.get("release"), 120.0),
+        compressor_mode=compressor_mode,
+        eq_enabled=eq_enabled,
+        eq_curve=eq_curve if eq_curve is not None else _default_eq_curve(),
+        eq_filter=eq_filter,
+        limiter_limit_db=limiter_limit_db,
+        limiter_attack_ms=limiter_attack_ms,
+        limiter_release_ms=limiter_release_ms,
+        limiter_auto_level=limiter_auto_level,
+        loudnorm_integrated=_parse_float(loudnorm_data.get("I"), -14.0),
+        loudnorm_true_peak=_parse_float(loudnorm_data.get("TP"), -1.0),
+        loudnorm_lra=_parse_float(loudnorm_data.get("LRA"), 11.0),
+        codec=mastering_data.get("codec", "libmp3lame"),
+        bitrate=mastering_data.get("bitrate", "320k"),
+        wav_codec=wav_codec,
+        wav_bit_depth=wav_bit_depth,
+    )
 
 def _parse_optional_int(value: Any) -> int | None:
     if value is None:
@@ -260,31 +438,9 @@ def load_config(
     mastering_data = data.get("mastering")
     mastering = None
     if mastering_data is not None:
-        compressor_data = mastering_data.get("compressor", {})
-        limiter_data = mastering_data.get("limiter", {})
-        loudnorm_data = mastering_data.get("loudnorm", {})
-        wav_data = mastering_data.get("wav", {})
-        wav_codec = wav_data.get("codec") or None
-        wav_bit_depth = _parse_int(wav_data.get("bit_depth"), 24)
-        if wav_bit_depth not in (16, 24, 32):
-            raise ConfigError("mastering.wav.bit_depth must be 16, 24, or 32")
-        mastering = MasteringConfig(
-            enabled=bool(mastering_data.get("enabled", True)),
-            highpass=_parse_float(mastering_data.get("highpass"), 40.0),
-            lowpass=_parse_float(mastering_data.get("lowpass"), 18000.0),
-            compressor_threshold=str(compressor_data.get("threshold", "-18dB")),
-            compressor_ratio=_parse_float(compressor_data.get("ratio"), 3.0),
-            compressor_attack=_parse_float(compressor_data.get("attack"), 20.0),
-            compressor_release=_parse_float(compressor_data.get("release"), 250.0),
-            limiter_limit=_parse_float(limiter_data.get("limit"), 0.95),
-            loudnorm_integrated=_parse_float(loudnorm_data.get("I"), -14.0),
-            loudnorm_true_peak=_parse_float(loudnorm_data.get("TP"), -1.0),
-            loudnorm_lra=_parse_float(loudnorm_data.get("LRA"), 11.0),
-            codec=mastering_data.get("codec", "libmp3lame"),
-            bitrate=mastering_data.get("bitrate", "320k"),
-            wav_codec=wav_codec,
-            wav_bit_depth=wav_bit_depth,
-        )
+        if not isinstance(mastering_data, dict):
+            raise ConfigError("mastering must be an object")
+        mastering = _parse_mastering_config(mastering_data)
 
     _validate_paths(background_image, audio, lyrics, allow_missing_audio=allow_missing_audio)
 
@@ -297,6 +453,33 @@ def load_config(
         output=output,
         mastering=mastering,
     )
+
+
+def load_mastering_config(
+    config_path: Path,
+    project_root_dir: Path | None = None,
+) -> MasteringConfig:
+    config_path = _resolve_config_path(config_path, project_root_dir)
+    with config_path.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    if "mastering" in data:
+        mastering_data = data.get("mastering")
+    else:
+        project_keys = {
+            "background_image",
+            "audio",
+            "lyrics",
+            "overlay_text",
+            "spectrum",
+            "output",
+        }
+        if any(key in data for key in project_keys):
+            raise ConfigError("mastering config missing 'mastering' block")
+        mastering_data = data
+    if not isinstance(mastering_data, dict):
+        raise ConfigError("mastering config must be an object")
+    mastering = _parse_mastering_config(mastering_data)
+    return mastering
 
 
 def _resolve_config_path(

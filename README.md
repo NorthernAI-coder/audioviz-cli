@@ -199,10 +199,19 @@ Waveform example:
 
 ### Mastering (optional WAV pre-processing)
 
-Enable mastering to pre-process a WAV file into `*_mastered.mp3` and `*_mastered.wav`
-before rendering. The WAV output is used for the video render. If the audio input is
-not WAV, mastering is skipped even if enabled. The default WAV output is 24-bit PCM
-(`pcm_s24le`), configurable via the `wav` block.
+Mastering pre-processes a WAV file into `*_mastered.mp3` and `*_mastered.wav`. The
+WAV output is used for the video render. If the audio input is not WAV, mastering is
+skipped even if enabled. The default WAV output is 24-bit PCM (`pcm_s24le`),
+configurable via the `wav` block.
+
+The built-in mastering chain follows these steps:
+
+- Resample to 44.1 kHz (default)
+- DC offset removal (highpass, default 20 Hz, 2 poles)
+- Very light compression (compand: threshold -18 dB, noise floor -60 dB, ratio 2:1)
+- Optional EQ curve (disabled unless `eq.enabled` is true)
+- Hard limiter (limit -1.0 dB, hold 10 ms, no auto level)
+- Loudness normalization (I=-14 LUFS, TP=-1.0 dB, LRA=11)
 
 Example:
 
@@ -210,16 +219,32 @@ Example:
 {
   "mastering": {
     "enabled": true,
-    "highpass": 40,
-    "lowpass": 18000,
+    "sample_rate": 44100,
+    "highpass": 20,
+    "highpass_poles": 2,
     "compressor": {
+      "mode": "compand",
       "threshold": "-18dB",
-      "ratio": 3,
-      "attack": 20,
-      "release": 250
+      "noise_floor": "-60dB",
+      "ratio": 2,
+      "attack": 10,
+      "release": 120
+    },
+    "eq": {
+      "enabled": true,
+      "curve": [
+        {"freq": 30, "gain": -24},
+        {"freq": 40, "gain": -6},
+        {"freq": 80, "gain": -2},
+        {"freq": 120, "gain": -1},
+        {"freq": 180, "gain": 0},
+        {"freq": 200, "gain": 0}
+      ]
     },
     "limiter": {
-      "limit": 0.95
+      "limit_db": -1.0,
+      "hold": 10,
+      "auto_level": false
     },
     "loudnorm": {
       "I": -14,
@@ -235,6 +260,20 @@ Example:
   }
 }
 ```
+
+### Standalone mastering
+
+Run mastering without video generation:
+
+```bash
+python -m musvidgen master /path/to/song.wav
+python -m musvidgen master --config /path/to/mastering.json /path/to/song.wav
+python -m musvidgen master-batch /path/to/wavs --config /path/to/mastering.json
+```
+
+The `--config` can be a full project JSON (uses the `mastering` block) or a
+mastering-only JSON that contains just the `mastering` object. If you master audio
+up front, disable mastering in your render config or set `audio` to the mastered WAV.
 
 ## Batch mode
 

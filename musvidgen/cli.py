@@ -4,11 +4,26 @@ import argparse
 from pathlib import Path
 
 from musvidgen.app_config import load_app_config
-from musvidgen.batch import batch_render, render_config
-from musvidgen.config import ConfigError
+from musvidgen.batch import batch_master, batch_render, master_audio, render_config
+from musvidgen.config import ConfigError, MasteringConfig, load_mastering_config
 from musvidgen.make_ass import AssgenError, generate_ass
 from musvidgen.runner import RunnerError
 from musvidgen.timeline import TimelineError
+
+
+def _resolve_input_path(path: Path, project_root_dir: Path | None) -> Path:
+    if path.exists() or path.is_absolute() or not project_root_dir:
+        return path
+    candidate = project_root_dir / path
+    if candidate.exists():
+        return candidate
+    return path
+
+
+def _resolve_output_path(path: Path, project_root_dir: Path | None) -> Path:
+    if path.is_absolute() or not project_root_dir:
+        return path
+    return project_root_dir / path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,6 +59,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="Use a single JSON config as a template for all WAV files in the directory",
     )
 
+    master = subparsers.add_parser("master", help="Master a single WAV file")
+    master.add_argument("audio", type=Path, help="Path to WAV input")
+    master.add_argument(
+        "--config",
+        dest="mastering_config",
+        type=Path,
+        help="Optional JSON mastering config (project config or mastering-only)",
+    )
+
+    master_batch = subparsers.add_parser("master-batch", help="Master WAVs in a directory")
+    master_batch.add_argument(
+        "directory",
+        type=Path,
+        help="Directory containing WAV files to master",
+    )
+    master_batch.add_argument(
+        "--config",
+        dest="mastering_config",
+        type=Path,
+        help="Optional JSON mastering config (project config or mastering-only)",
+    )
+
     lyrics = subparsers.add_parser("lyrics", help="Generate ASS lyrics from text and audio")
     lyrics.add_argument("audio", type=Path, help="Path to MP3/WAV")
     lyrics.add_argument("text", type=Path, help="Path to TXT lyrics")
@@ -72,10 +109,13 @@ def main() -> None:
         if args.command == "render":
             render_config(args.config, app_config, print_command=args.print_command)
         elif args.command == "lyrics":
-            output = args.output or args.text.with_suffix(".ass")
+            audio_path = _resolve_input_path(args.audio, app_config.project_root_dir)
+            text_path = _resolve_input_path(args.text, app_config.project_root_dir)
+            output = args.output or text_path.with_suffix(".ass")
+            output = _resolve_output_path(output, app_config.project_root_dir)
             total, sections_count, lines_count = generate_ass(
-                args.audio,
-                args.text,
+                audio_path,
+                text_path,
                 output,
                 ffprobe_binary=app_config.ffprobe,
                 map_path=args.map_path,
@@ -89,6 +129,26 @@ def main() -> None:
                 app_config,
                 print_command=args.print_command,
                 template_config=args.template_config,
+            )
+        elif args.command == "master":
+            mastering = MasteringConfig()
+            if args.mastering_config:
+                mastering = load_mastering_config(
+                    args.mastering_config,
+                    project_root_dir=app_config.project_root_dir,
+                )
+            master_audio(
+                args.audio,
+                mastering,
+                app_config,
+                print_command=args.print_command,
+            )
+        elif args.command == "master-batch":
+            batch_master(
+                args.directory,
+                app_config,
+                print_command=args.print_command,
+                mastering_config=args.mastering_config,
             )
     except (AssgenError, ConfigError, RunnerError, TimelineError) as exc:
         parser.error(str(exc))

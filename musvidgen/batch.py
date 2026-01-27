@@ -5,7 +5,14 @@ from pathlib import Path
 from subprocess import list2cmdline
 
 from musvidgen.app_config import AppConfig, load_app_config
-from musvidgen.config import ConfigError, OutputConfig, ProjectConfig, load_config
+from musvidgen.config import (
+    ConfigError,
+    MasteringConfig,
+    OutputConfig,
+    ProjectConfig,
+    load_config,
+    load_mastering_config,
+)
 from musvidgen.ffmpeg_builder import build_command
 from musvidgen.mastering import (
     build_mastering_command,
@@ -98,6 +105,37 @@ def render_config(
     )
 
 
+def master_audio(
+    audio_path: Path,
+    mastering: MasteringConfig | None = None,
+    app_config: AppConfig | None = None,
+    print_command: bool = False,
+    show_config: bool = True,
+) -> tuple[Path, Path]:
+    app_config = app_config or load_app_config()
+    audio_path = _resolve_audio_path(audio_path, app_config.project_root_dir)
+    mastering = mastering or MasteringConfig()
+    if not is_wav(audio_path):
+        raise ConfigError("Mastering requires WAV input.")
+    mastered_mp3 = mastered_mp3_path(audio_path)
+    mastered_wav = mastered_wav_path(audio_path)
+    print(f"Mastering {audio_path}")
+    if show_config:
+        print(f"Mastering config: {describe_mastering(mastering)}")
+    print(f"Writing {mastered_wav} (also writing {mastered_mp3})")
+    mastering_command = build_mastering_command(
+        mastering,
+        audio_path,
+        mastered_mp3,
+        mastered_wav,
+        app_config.ffmpeg,
+    )
+    if print_command:
+        print(f"FFmpeg mastering command: {list2cmdline(mastering_command)}")
+    run_command(mastering_command)
+    return mastered_mp3, mastered_wav
+
+
 def _resolve_batch_directory(
     directory: Path,
     project_root_dir: Path | None,
@@ -108,6 +146,18 @@ def _resolve_batch_directory(
     if candidate.exists():
         return candidate
     return directory
+
+
+def _resolve_audio_path(
+    audio_path: Path,
+    project_root_dir: Path | None,
+) -> Path:
+    if audio_path.exists() or audio_path.is_absolute() or not project_root_dir:
+        return audio_path
+    candidate = project_root_dir / audio_path
+    if candidate.exists():
+        return candidate
+    return audio_path
 
 
 def batch_render(
@@ -131,6 +181,45 @@ def batch_render(
             render_config(config_path, app_config, print_command=print_command)
         except (ConfigError, RunnerError, TimelineError) as exc:
             print(f"Failed to render {config_path}: {exc}")
+
+
+def batch_master(
+    directory: Path,
+    app_config: AppConfig | None = None,
+    print_command: bool = False,
+    mastering_config: Path | None = None,
+) -> None:
+    app_config = app_config or load_app_config()
+    directory = _resolve_batch_directory(directory, app_config.project_root_dir)
+    mastering = MasteringConfig()
+    if mastering_config:
+        mastering = load_mastering_config(
+            mastering_config,
+            project_root_dir=app_config.project_root_dir,
+        )
+    print(f"Mastering batch in {directory}")
+    print(f"Mastering config: {describe_mastering(mastering)}")
+    wav_files = [
+        path
+        for path in sorted(Path(directory).glob("*"))
+        if path.is_file()
+        and path.suffix.lower() == ".wav"
+        and not path.stem.endswith("_mastered")
+    ]
+    if not wav_files:
+        print(f"No WAV files found in {directory}")
+        return
+    for audio_path in wav_files:
+        try:
+            master_audio(
+                audio_path,
+                mastering,
+                app_config,
+                print_command=print_command,
+                show_config=False,
+            )
+        except (ConfigError, RunnerError) as exc:
+            print(f"Failed to master {audio_path}: {exc}")
 
 
 def _batch_render_with_template(
