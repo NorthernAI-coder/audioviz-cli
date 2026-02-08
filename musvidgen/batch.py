@@ -15,11 +15,15 @@ from musvidgen.config import (
 )
 from musvidgen.ffmpeg_builder import build_command
 from musvidgen.mastering import (
+    analyze_loudnorm_stats,
+    build_loudnorm_analysis_command,
     build_mastering_command,
     describe_mastering,
     is_wav,
     mastered_mp3_path,
     mastered_wav_path,
+    validate_mastered_audio,
+    format_validation_table,
 )
 from musvidgen.runner import RunnerError, run_command
 from musvidgen.timeline import TimelineError, build_timeline
@@ -48,16 +52,48 @@ def render_project_config(
                 "Step 1/2: Mastering WAV audio -> "
                 f"{mastered_wav} (also writing {mastered_mp3})"
             )
+            loudnorm_stats = analyze_loudnorm_stats(
+                mastering,
+                audio_path,
+                ffmpeg_binary=app_config.ffmpeg,
+            )
+            if loudnorm_stats:
+                print(
+                    "Loudnorm pass 1/2 stats: "
+                    f"I={loudnorm_stats['measured_I']:.2f} LUFS, "
+                    f"TP={loudnorm_stats['measured_TP']:.2f} dBTP, "
+                    f"LRA={loudnorm_stats['measured_LRA']:.2f} LU"
+                )
+            else:
+                print("Loudnorm pass 1/2 stats unavailable; using single-pass normalization.")
+            if print_command:
+                analysis_command = build_loudnorm_analysis_command(
+                    mastering,
+                    audio_path,
+                    ffmpeg_binary=app_config.ffmpeg,
+                )
+                print(f"FFmpeg loudnorm analysis command: {list2cmdline(analysis_command)}")
             mastering_command = build_mastering_command(
                 mastering,
                 audio_path,
                 mastered_mp3,
                 mastered_wav,
                 app_config.ffmpeg,
+                loudnorm_stats=loudnorm_stats,
             )
             if print_command:
                 print(f"FFmpeg mastering command: {list2cmdline(mastering_command)}")
             run_command(mastering_command)
+            # Optional validation after mastering
+            try:
+                if mastering.validate:
+                    print("Validating mastered audio...")
+                    validation = validate_mastered_audio(
+                        mastering, mastered_wav, ffmpeg_binary=app_config.ffmpeg
+                    )
+                    print(format_validation_table(mastering, validation))
+            except Exception as exc:  # keep mastering/render flow robust
+                print(f"Validation failed: {exc}")
             audio_path = mastered_wav
             render_step = 2
             total_steps = 2
@@ -89,6 +125,7 @@ def render_config(
     config_path: Path,
     app_config: AppConfig | None = None,
     print_command: bool = False,
+    validate: bool = False,
 ) -> None:
     app_config = app_config or load_app_config()
     config = load_config(
@@ -97,6 +134,8 @@ def render_config(
         ttf_fonts_dir=app_config.ttf_fonts_dir,
         project_root_dir=app_config.project_root_dir,
     )
+    if validate and config.mastering is not None:
+        config.mastering.validate = True
     render_project_config(
         config,
         app_config,
@@ -111,7 +150,7 @@ def master_audio(
     app_config: AppConfig | None = None,
     print_command: bool = False,
     show_config: bool = True,
-) -> tuple[Path, Path]:
+) -> tuple[Path, Path, dict | None]:
     app_config = app_config or load_app_config()
     audio_path = _resolve_audio_path(audio_path, app_config.project_root_dir)
     mastering = mastering or MasteringConfig()
@@ -123,17 +162,48 @@ def master_audio(
     if show_config:
         print(f"Mastering config: {describe_mastering(mastering)}")
     print(f"Writing {mastered_wav} (also writing {mastered_mp3})")
+    loudnorm_stats = analyze_loudnorm_stats(
+        mastering,
+        audio_path,
+        ffmpeg_binary=app_config.ffmpeg,
+    )
+    if loudnorm_stats:
+        print(
+            "Loudnorm pass 1/2 stats: "
+            f"I={loudnorm_stats['measured_I']:.2f} LUFS, "
+            f"TP={loudnorm_stats['measured_TP']:.2f} dBTP, "
+            f"LRA={loudnorm_stats['measured_LRA']:.2f} LU"
+        )
+    else:
+        print("Loudnorm pass 1/2 stats unavailable; using single-pass normalization.")
     mastering_command = build_mastering_command(
         mastering,
         audio_path,
         mastered_mp3,
         mastered_wav,
         app_config.ffmpeg,
+        loudnorm_stats=loudnorm_stats,
     )
     if print_command:
+        analysis_command = build_loudnorm_analysis_command(
+            mastering,
+            audio_path,
+            ffmpeg_binary=app_config.ffmpeg,
+        )
+        print(f"FFmpeg loudnorm analysis command: {list2cmdline(analysis_command)}")
         print(f"FFmpeg mastering command: {list2cmdline(mastering_command)}")
     run_command(mastering_command)
-    return mastered_mp3, mastered_wav
+    validation = None
+    try:
+        if mastering.validate:
+            print("Validating mastered audio...")
+            validation = validate_mastered_audio(
+                mastering, mastered_wav, ffmpeg_binary=app_config.ffmpeg
+            )
+            print(format_validation_table(mastering, validation))
+    except Exception as exc:
+        print(f"Validation failed: {exc}")
+    return mastered_mp3, mastered_wav, validation
 
 
 def _resolve_batch_directory(
@@ -165,6 +235,7 @@ def batch_render(
     app_config: AppConfig | None = None,
     print_command: bool = False,
     template_config: Path | None = None,
+    validate: bool = False,
 ) -> None:
     app_config = app_config or load_app_config()
     directory = _resolve_batch_directory(directory, app_config.project_root_dir)
@@ -174,11 +245,12 @@ def batch_render(
             template_config,
             app_config,
             print_command=print_command,
+            validate=validate,
         )
         return
     for config_path in sorted(Path(directory).glob("*.json")):
         try:
-            render_config(config_path, app_config, print_command=print_command)
+            render_config(config_path, app_config, print_command=print_command, validate=validate)
         except (ConfigError, RunnerError, TimelineError) as exc:
             print(f"Failed to render {config_path}: {exc}")
 
@@ -188,6 +260,7 @@ def batch_master(
     app_config: AppConfig | None = None,
     print_command: bool = False,
     mastering_config: Path | None = None,
+    validate: bool = False,
 ) -> None:
     app_config = app_config or load_app_config()
     directory = _resolve_batch_directory(directory, app_config.project_root_dir)
@@ -197,6 +270,8 @@ def batch_master(
             mastering_config,
             project_root_dir=app_config.project_root_dir,
         )
+    if validate:
+        mastering.validate = True
     print(f"Mastering batch in {directory}")
     print(f"Mastering config: {describe_mastering(mastering)}")
     wav_files = [
@@ -227,6 +302,7 @@ def _batch_render_with_template(
     template_config: Path,
     app_config: AppConfig,
     print_command: bool = False,
+    validate: bool = False,
 ) -> None:
     config = load_config(
         template_config,
@@ -248,6 +324,8 @@ def _batch_render_with_template(
         return
     for audio_path in wav_files:
         derived_config = _derive_config(config, audio_path)
+        if validate and derived_config.mastering is not None:
+            derived_config.mastering.validate = True
         try:
             render_project_config(
                 derived_config,

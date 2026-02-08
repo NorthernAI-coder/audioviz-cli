@@ -42,6 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     render = subparsers.add_parser("render", help="Render a single configuration")
     render.add_argument("config", type=Path, help="Path to JSON config")
+    render.add_argument(
+        "--validate",
+        action="store_true",
+        help="Run loudness validation after mastering (overrides project setting)",
+    )
 
     batch = subparsers.add_parser(
         "batch",
@@ -58,6 +63,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Use a single JSON config as a template for all WAV files in the directory",
     )
+    batch.add_argument(
+        "--validate",
+        action="store_true",
+        help="Run loudness validation after mastering for rendered projects (overrides project setting)",
+    )
 
     master = subparsers.add_parser("master", help="Master a single WAV file")
     master.add_argument("audio", type=Path, help="Path to WAV input")
@@ -66,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
         dest="mastering_config",
         type=Path,
         help="Optional JSON mastering config (project config or mastering-only)",
+    )
+    master.add_argument(
+        "--validate",
+        action="store_true",
+        help="Run loudness validation after mastering (overrides config)",
     )
 
     master_batch = subparsers.add_parser("master-batch", help="Master WAVs in a directory")
@@ -79,6 +94,11 @@ def build_parser() -> argparse.ArgumentParser:
         dest="mastering_config",
         type=Path,
         help="Optional JSON mastering config (project config or mastering-only)",
+    )
+    master_batch.add_argument(
+        "--validate",
+        action="store_true",
+        help="Run loudness validation after mastering (overrides config)",
     )
 
     lyrics = subparsers.add_parser("lyrics", help="Generate ASS lyrics from text and audio")
@@ -107,7 +127,12 @@ def main() -> None:
 
     try:
         if args.command == "render":
-            render_config(args.config, app_config, print_command=args.print_command)
+            render_config(
+                args.config,
+                app_config,
+                print_command=args.print_command,
+                validate=args.validate,
+            )
         elif args.command == "lyrics":
             audio_path = _resolve_input_path(args.audio, app_config.project_root_dir)
             text_path = _resolve_input_path(args.text, app_config.project_root_dir)
@@ -129,6 +154,7 @@ def main() -> None:
                 app_config,
                 print_command=args.print_command,
                 template_config=args.template_config,
+                validate=args.validate,
             )
         elif args.command == "master":
             mastering = MasteringConfig()
@@ -137,6 +163,8 @@ def main() -> None:
                     args.mastering_config,
                     project_root_dir=app_config.project_root_dir,
                 )
+            if args.validate:
+                mastering.validate = True
             master_audio(
                 args.audio,
                 mastering,
@@ -149,6 +177,7 @@ def main() -> None:
                 app_config,
                 print_command=args.print_command,
                 mastering_config=args.mastering_config,
+                validate=args.validate,
             )
     except (AssgenError, ConfigError, RunnerError, TimelineError) as exc:
         parser.error(str(exc))

@@ -209,9 +209,10 @@ The built-in mastering chain follows these steps:
 - Resample to 44.1 kHz (default)
 - DC offset removal (highpass, default 20 Hz, 2 poles)
 - Very light compression (compand: threshold -18 dB, noise floor -60 dB, ratio 2:1)
+- Optional downward expander (disabled unless `expander.enabled` is true)
 - Optional EQ curve (disabled unless `eq.enabled` is true)
 - Hard limiter (limit -1.0 dB, hold 10 ms, no auto level)
-- Loudness normalization (I=-14 LUFS, TP=-1.0 dB, LRA=11)
+- Two-pass loudness normalization (I=-14 LUFS, TP=-1.0 dB, LRA=11)
 
 Example:
 
@@ -228,6 +229,14 @@ Example:
       "noise_floor": "-60dB",
       "ratio": 2,
       "attack": 10,
+      "release": 120
+    },
+    "expander": {
+      "enabled": false,
+      "threshold": "-32dB",
+      "noise_floor": "-70dB",
+      "ratio": 1.25,
+      "attack": 5,
       "release": 120
     },
     "eq": {
@@ -295,3 +304,44 @@ directory and extension come from the template `output.path`.
 
 When using a template config, `{filename}` in `overlay_text.text` is replaced with the
 current WAV filename (without extension).
+
+## Lautstärke-Validierung (Mastering)
+
+Das Projekt enthält eine Funktion zur Validierung gemasterter Audiodateien.
+Sie prüft Integrated Loudness (LUFS), True Peak (dBTP) und Loudness Range (LRA)
+mittels `ffmpeg -af ebur128=framelog=summary` und vergleicht die Messwerte mit
+den Zielwerten aus dem `mastering`-Block der Konfiguration.
+
+Kurzes Python-Beispiel:
+
+```py
+from pathlib import Path
+from musvidgen.config import MasteringConfig
+from musvidgen.mastering import validate_mastered_audio, format_validation_table
+
+cfg = MasteringConfig()  # oder geladenes MasteringConfig-Objekt
+result = validate_mastered_audio(cfg, Path('song_mastered.wav'))
+print(format_validation_table(cfg, result))
+```
+
+Rückgabewert: ein Dict mit Messwerten (`measured_integrated_lufs`, `measured_true_peak_dbtp`, `measured_lra_lu`),
+jeweils Flags (`integrated_ok`, `true_peak_ok`, `lra_ok`) und einem Gesamtflag `ok`.
+
+Standard-Toleranzen (kann beim Aufruf überschrieben werden):
+- Integrated LUFS: ±0.5 LUFS
+- True Peak: +0.1 dB (gemessener True Peak darf den Zielwert nicht deutlich überschreiten)
+- LRA: ±1 LU
+
+Voraussetzung: `ffmpeg` muss verfügbar sein (auf PATH oder über globales App-Config konfigurierbar).
+
+Beispielausgabe (Tabellenformat):
+
+```
+Metric               | Target     | Measured | Status
+--------------------- | ---------- | -------- | ------
+Integrated LUFS       | -14        | -13.8    | OK
+True Peak (dBTP)     | -1         | -0.9     | OK
+Loudness Range (LU)  | 11         | 10.5     | OK
+```
+
+

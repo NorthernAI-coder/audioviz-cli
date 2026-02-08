@@ -88,6 +88,12 @@ class MasteringConfig:
     compressor_attack_ms: float = 10.0
     compressor_release_ms: float = 120.0
     compressor_mode: str = "compand"
+    expander_enabled: bool = False
+    expander_threshold_db: float = -32.0
+    expander_noise_floor_db: float = -70.0
+    expander_ratio: float = 1.25
+    expander_attack_ms: float = 5.0
+    expander_release_ms: float = 120.0
     eq_enabled: bool = False
     eq_curve: list[tuple[float, float]] = field(default_factory=_default_eq_curve)
     eq_filter: str = "firequalizer"
@@ -102,6 +108,7 @@ class MasteringConfig:
     bitrate: str = "320k"
     wav_codec: str | None = None
     wav_bit_depth: int = 24
+    validate: bool = False
 
 
 @dataclass
@@ -208,12 +215,15 @@ def _parse_eq_curve(value: Any) -> list[tuple[float, float]] | None:
 
 def _parse_mastering_config(mastering_data: dict[str, Any]) -> MasteringConfig:
     compressor_data = mastering_data.get("compressor") or {}
+    expander_data = mastering_data.get("expander") or {}
     limiter_data = mastering_data.get("limiter") or {}
     loudnorm_data = mastering_data.get("loudnorm") or {}
     wav_data = mastering_data.get("wav") or {}
     eq_data = mastering_data.get("eq") or {}
     if not isinstance(compressor_data, dict):
         raise ConfigError("mastering.compressor must be an object")
+    if not isinstance(expander_data, dict):
+        raise ConfigError("mastering.expander must be an object")
     if not isinstance(limiter_data, dict):
         raise ConfigError("mastering.limiter must be an object")
     if not isinstance(loudnorm_data, dict):
@@ -279,12 +289,27 @@ def _parse_mastering_config(mastering_data: dict[str, Any]) -> MasteringConfig:
     if compressor_noise_floor_db > compressor_threshold_db:
         raise ConfigError("mastering.compressor.noise_floor must be <= threshold")
 
+    expander_threshold_db = _parse_db_or_linear(
+        expander_data.get("threshold"),
+        -32.0,
+    )
+    expander_noise_floor_db = _parse_db(
+        expander_data.get("noise_floor"),
+        -70.0,
+    )
+    expander_ratio = _parse_float(expander_data.get("ratio"), 1.25)
+    if expander_ratio < 1:
+        raise ConfigError("mastering.expander.ratio must be >= 1")
+    if expander_noise_floor_db > expander_threshold_db:
+        raise ConfigError("mastering.expander.noise_floor must be <= threshold")
+
     sample_rate = _parse_int(mastering_data.get("sample_rate"), 44100)
     if sample_rate <= 0:
         raise ConfigError("mastering.sample_rate must be > 0")
 
     return MasteringConfig(
         enabled=bool(mastering_data.get("enabled", True)),
+        validate=bool(mastering_data.get("validate", False)),
         sample_rate=sample_rate,
         highpass=_parse_float(mastering_data.get("highpass"), 20.0),
         highpass_poles=highpass_poles,
@@ -295,6 +320,12 @@ def _parse_mastering_config(mastering_data: dict[str, Any]) -> MasteringConfig:
         compressor_attack_ms=_parse_float(compressor_data.get("attack"), 10.0),
         compressor_release_ms=_parse_float(compressor_data.get("release"), 120.0),
         compressor_mode=compressor_mode,
+        expander_enabled=bool(expander_data.get("enabled", False)),
+        expander_threshold_db=expander_threshold_db,
+        expander_noise_floor_db=expander_noise_floor_db,
+        expander_ratio=expander_ratio,
+        expander_attack_ms=_parse_float(expander_data.get("attack"), 5.0),
+        expander_release_ms=_parse_float(expander_data.get("release"), 120.0),
         eq_enabled=eq_enabled,
         eq_curve=eq_curve if eq_curve is not None else _default_eq_curve(),
         eq_filter=eq_filter,
