@@ -305,36 +305,31 @@ directory and extension come from the template `output.path`.
 When using a template config, `{filename}` in `overlay_text.text` is replaced with the
 current WAV filename (without extension).
 
-## Lautstärke-Validierung (Mastering)
+## Loudness validation (mastering)
 
-Das Projekt enthält eine Funktion zur Validierung gemasterter Audiodateien.
-Sie prüft Integrated Loudness (LUFS), True Peak (dBTP) und Loudness Range (LRA)
-mittels `ffmpeg -af ebur128=framelog=summary` und vergleicht die Messwerte mit
-den Zielwerten aus dem `mastering`-Block der Konfiguration.
+The project includes a validation step for mastered audio files. It checks
+Integrated Loudness (LUFS), True Peak (dBTP), and Loudness Range (LRA) using
+`ffmpeg -af ebur128=framelog=summary` and compares the results against the
+targets in the `mastering` block of the config.
 
-Kurzes Python-Beispiel:
+You can enable validation in two ways:
 
-```py
-from pathlib import Path
-from musvidgen.config import MasteringConfig
-from musvidgen.mastering import validate_mastered_audio, format_validation_table
+- Set `"validate": true` in the `mastering` block of your project or mastering JSON.
+- Or pass `--validate` when running a command (`render`, `batch`, `master`,
+  `master-batch`). The CLI flag overrides the config setting.
 
-cfg = MasteringConfig()  # oder geladenes MasteringConfig-Objekt
-result = validate_mastered_audio(cfg, Path('song_mastered.wav'))
-print(format_validation_table(cfg, result))
-```
+Return value: a dict with measurements (`measured_integrated_lufs`,
+`measured_true_peak_dbtp`, `measured_lra_lu`), per-metric flags
+(`integrated_ok`, `true_peak_ok`, `lra_ok`), and an overall `ok` flag.
 
-Rückgabewert: ein Dict mit Messwerten (`measured_integrated_lufs`, `measured_true_peak_dbtp`, `measured_lra_lu`),
-jeweils Flags (`integrated_ok`, `true_peak_ok`, `lra_ok`) und einem Gesamtflag `ok`.
-
-Standard-Toleranzen (kann beim Aufruf überschrieben werden):
+Default tolerances (can be overridden at call time):
 - Integrated LUFS: ±0.5 LUFS
-- True Peak: +0.1 dB (gemessener True Peak darf den Zielwert nicht deutlich überschreiten)
+- True Peak: +0.1 dB (measured true peak must not exceed the target significantly)
 - LRA: ±1 LU
 
-Voraussetzung: `ffmpeg` muss verfügbar sein (auf PATH oder über globales App-Config konfigurierbar).
+Requirement: `ffmpeg` must be available (on PATH or configured via app config).
 
-Beispielausgabe (Tabellenformat):
+Example output (table format):
 
 ```
 Metric               | Target     | Measured | Status
