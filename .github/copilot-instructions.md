@@ -52,10 +52,31 @@ This repository contains **musvidgen**, a Python-based CLI tool for generating p
 - Batch processing: `python -m musvidgen batch /path/to/configs`
 
 ### Testing
-This project does not currently have automated unit tests. Validation is done through:
-1. Manual execution of commands with sample data
-2. Verification of output files
-3. Checking for runtime errors
+This project uses pytest for unit testing. To run the tests:
+
+```bash
+# Run all tests
+pytest
+
+# Run tests with coverage report
+pytest --cov=musvidgen --cov-report=html
+
+# Run specific test file
+pytest tests/test_config.py
+```
+
+#### Test Structure
+- Tests are located in the `tests/` directory
+- Each module in `musvidgen/` has a corresponding test file
+- Tests follow the naming convention `test_*.py`
+
+#### Writing Tests
+When adding new features or fixing bugs, please include appropriate unit tests:
+1. Create a test file in the `tests/` directory if it doesn't exist
+2. Follow the existing test patterns
+3. Use pytest fixtures for setup/teardown
+4. Mock external dependencies (especially FFmpeg calls)
+5. Test both success and error cases
 
 ### Linting
 The project uses Ruff for linting with a comprehensive set of rules including code style, import organization, bug detection, and code simplification:

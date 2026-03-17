@@ -62,6 +62,23 @@ The linting configuration is defined in `pyproject.toml` and includes checks for
 - Bug detection
 - Code simplification suggestions
 
+## Testing
+
+This project uses pytest for unit testing. To run the tests:
+
+```bash
+# Install test dependencies
+pip install -e .[test]
+
+# Run all tests
+pytest
+
+# Run tests with coverage
+pytest --cov=musvidgen
+```
+
+Tests are located in the `tests/` directory and follow the naming convention `test_*.py`.
+
 ## Quick Start
 
 Generate a music video from a configuration file:

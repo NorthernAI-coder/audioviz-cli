@@ -28,3 +28,22 @@ extend-ignore = [
 
 [tool.ruff.isort]
 known-first-party = ["musvidgen"]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=6.0",
+    "pytest-cov",
+    "pytest-mock",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "--verbose",
+    "--tb=short",
+    "--cov=musvidgen",
+    "--cov-report=term-missing",
+]
