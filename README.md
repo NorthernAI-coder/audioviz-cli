@@ -42,6 +42,26 @@ Install the project:
 pip install -e .
 ```
 
+## Linting
+
+This project uses [Ruff](https://github.com/astral-sh/ruff) for linting and code formatting. To run the linter:
+
+```bash
+ruff check .
+```
+
+To automatically fix linting issues:
+
+```bash
+ruff check . --fix
+```
+
+The linting configuration is defined in `pyproject.toml` and includes checks for:
+- Code style (PEP 8 compliance)
+- Import organization
+- Bug detection
+- Code simplification suggestions
+
 ## Quick Start
 
 Generate a music video from a configuration file:

@@ -11,3 +11,20 @@ musvidgen = "musvidgen.cli:main"
 
 [tool.ruff]
 line-length = 100
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "C",     # flake8-comprehensions
+    "B",     # flake8-bugbear
+    "UP",    # pyupgrade
+    "SIM",   # flake8-simplify
+    "TCH",   # flake8-type-checking
+]
+extend-ignore = [
+    "E501",  # line too long (handled by line-length)
+]
+
+[tool.ruff.isort]
+known-first-party = ["musvidgen"]

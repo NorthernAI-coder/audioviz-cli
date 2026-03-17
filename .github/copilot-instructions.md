@@ -58,7 +58,8 @@ This project does not currently have automated unit tests. Validation is done th
 3. Checking for runtime errors
 
 ### Linting
-The project uses Ruff for linting with a line length of 100 characters:
+The project uses Ruff for linting with a comprehensive set of rules including code style, import organization, bug detection, and code simplification:
+
 ```bash
 ruff check .
 ```
@@ -67,6 +68,14 @@ To auto-fix linting issues:
 ```bash
 ruff check . --fix
 ```
+
+The linting configuration in `pyproject.toml` includes:
+- Line length of 100 characters
+- PEP 8 compliance checks
+- Import organization (isort)
+- Bug detection (bugbear)
+- Code simplification suggestions
+- Type checking improvements
 
 ## Project Layout and Architecture
 
