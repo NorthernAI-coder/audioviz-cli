@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import math
-import subprocess
 import re
-from pathlib import Path
-from typing import Dict, Any
+import subprocess
+from typing import TYPE_CHECKING, Any
 
-from musvidgen.config import MasteringConfig
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from musvidgen.config import MasteringConfig
 
 
 def _format_float(value: float) -> str:
@@ -50,7 +52,7 @@ def _build_expander_points(
 
 def _build_loudnorm_filter(
     mastering: MasteringConfig,
-    loudnorm_stats: Dict[str, float] | None = None,
+    loudnorm_stats: dict[str, float] | None = None,
     loudnorm_print_format: str | None = None,
 ) -> str:
     options = [
@@ -76,7 +78,7 @@ def _build_loudnorm_filter(
 
 def build_mastering_filter(
     mastering: MasteringConfig,
-    loudnorm_stats: Dict[str, float] | None = None,
+    loudnorm_stats: dict[str, float] | None = None,
     include_loudnorm: bool = True,
     loudnorm_print_format: str | None = None,
 ) -> str:
@@ -165,7 +167,7 @@ def build_mastering_command(
     mp3_output_path: Path,
     wav_output_path: Path,
     ffmpeg_binary: str = "ffmpeg",
-    loudnorm_stats: Dict[str, float] | None = None,
+    loudnorm_stats: dict[str, float] | None = None,
 ) -> list[str]:
     wav_codec = _resolve_wav_codec(mastering)
     mastering_filter = build_mastering_filter(mastering, loudnorm_stats=loudnorm_stats)
@@ -355,9 +357,9 @@ def analyze_loudnorm_stats(
     mastering: MasteringConfig,
     input_path: Path,
     ffmpeg_binary: str = "ffmpeg",
-) -> Dict[str, float] | None:
+) -> dict[str, float] | None:
     cmd = build_loudnorm_analysis_command(mastering, input_path, ffmpeg_binary=ffmpeg_binary)
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         return None
     output = (proc.stdout or "") + "\n" + (proc.stderr or "")
@@ -435,7 +437,7 @@ def validate_mastered_audio(
     integrated_tolerance_db: float = 0.5,
     true_peak_tolerance_db: float = 0.1,
     lra_tolerance: float = 1.0,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Validate loudness of a mastered audio file.
 
     Runs ffmpeg analysis and extracts Integrated Loudness (LUFS),
@@ -456,7 +458,7 @@ def validate_mastered_audio(
         "null",
         "-",
     ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
     output = (proc.stdout or "") + "\n" + (proc.stderr or "")
 
     integrated, true_peak, lra = _extract_metrics_from_loudnorm_json(output)
@@ -477,8 +479,7 @@ def validate_mastered_audio(
         ]
         fallback_proc = subprocess.run(
             fallback_cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
         )
         fallback_output = (fallback_proc.stdout or "") + "\n" + (fallback_proc.stderr or "")
@@ -492,7 +493,7 @@ def validate_mastered_audio(
         parse_source = "fallback_text"
         output += "\n" + fallback_output
 
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "measured_integrated_lufs": integrated,
         "measured_true_peak_dbtp": true_peak,
         "measured_lra_lu": lra,
@@ -517,7 +518,7 @@ def validate_mastered_audio(
     return result
 
 
-def format_validation_table(mastering: MasteringConfig, validation: Dict[str, Any]) -> str:
+def format_validation_table(mastering: MasteringConfig, validation: dict[str, Any]) -> str:
     """Return a small table summarizing validation results as string."""
     rows = []
     def row(name: str, target: str, measured: Any, ok: bool) -> None:

@@ -250,7 +250,7 @@ def make_dialogues(
     t = 0.0
     current_section = items[0][0]
 
-    for (sec_name, line, _mult), dur in zip(items, durations):
+    for (sec_name, line, _mult), dur in zip(items, durations, strict=True):
         if sec_name != current_section:
             t += section_gap_sec
             current_section = sec_name

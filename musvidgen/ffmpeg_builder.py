@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from musvidgen.config import OverlayTextConfig, ProjectConfig, SpectrumConfig
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from musvidgen.config import OverlayTextConfig, ProjectConfig, SpectrumConfig
 
 
 @dataclass

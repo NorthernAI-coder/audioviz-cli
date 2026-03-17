@@ -19,11 +19,11 @@ from musvidgen.mastering import (
     build_loudnorm_analysis_command,
     build_mastering_command,
     describe_mastering,
+    format_validation_table,
     is_wav,
     mastered_mp3_path,
     mastered_wav_path,
     validate_mastered_audio,
-    format_validation_table,
 )
 from musvidgen.runner import RunnerError, run_command
 from musvidgen.timeline import TimelineError, build_timeline
